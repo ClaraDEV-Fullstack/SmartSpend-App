@@ -8,6 +8,8 @@ void main() {
       expect(ApiConfig.logout, '/api/users/logout/');
       expect(ApiConfig.deleteAccount, '/api/users/me/delete/');
       expect(ApiConfig.tokenRefresh, '/api/users/token/refresh/');
+      expect(ApiConfig.passwordResetRequest, '/api/users/password-reset/request/');
+      expect(ApiConfig.passwordResetConfirm, '/api/users/password-reset/confirm/');
     });
 
     test('ai endpoints are defined', () {

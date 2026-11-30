@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
 import '../screens/auth/splash_screen.dart';
+import '../screens/auth/forgot_password_screen.dart';
 import '../screens/home/dashboard_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/categories/categories_screen.dart';
@@ -19,6 +20,7 @@ class AppRoutes {
   static const String splash = '/';
   static const String login = '/login';
   static const String register = '/register';
+  static const String forgotPassword = '/forgot-password';
   static const String dashboard = '/dashboard';
   static const String profile = '/profile';
   static const String categories = '/categories';
@@ -36,6 +38,7 @@ class AppRoutes {
       splash: (context) => const SplashScreen(),
       login: (context) => const LoginScreen(),
       register: (context) => const RegisterScreen(),
+      forgotPassword: (context) => const ForgotPasswordScreen(),
       dashboard: (context) => const DashboardScreen(),
       profile: (context) => const ProfileScreen(),
       categories: (context) => const CategoriesScreen(),

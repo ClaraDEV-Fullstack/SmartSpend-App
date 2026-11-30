@@ -156,9 +156,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3)),
       ),
       child: Column(
         children: [
@@ -221,9 +221,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3)),
       ),
       child: Column(
         children: [
@@ -517,9 +517,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3)),
       ),
       child: Column(
         children: [
@@ -577,9 +577,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3)),
       ),
       child: Column(
         children: [
@@ -638,9 +638,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3)),
       ),
       child: Column(
         children: [
@@ -675,9 +675,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3)),
       ),
       child: Column(
         children: [
@@ -763,12 +763,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         context,
         listen: false,
       );
+      settingsProvider.clearError();
       await settingsProvider.updateSettings({
         'start_of_week': _startOfWeek,
         'date_format': _dateFormat,
         'monthly_budget': _monthlyBudget,
         'notification_time': notificationTimeString,
       });
+
+      if (settingsProvider.error != null) {
+        if (mounted) {
+          _showSnackBar(
+            'Settings were not saved: ${settingsProvider.error}',
+            isError: true,
+          );
+        }
+        return;
+      }
 
       if (mounted) {
         _showSnackBar('Settings saved successfully');
@@ -785,8 +796,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       {'value': 'USD', 'label': 'US Dollar (USD)', 'symbol': '\$'},
       {'value': 'EUR', 'label': 'Euro (EUR)', 'symbol': '€'},
       {'value': 'GBP', 'label': 'British Pound (GBP)', 'symbol': '£'},
-      {'value': 'CFA', 'label': 'CFA Franc (CFA)', 'symbol': 'CFA'},
       {'value': 'JPY', 'label': 'Japanese Yen (JPY)', 'symbol': '¥'},
+      {'value': 'CAD', 'label': 'Canadian Dollar (CAD)', 'symbol': 'C\$'},
+      {'value': 'AUD', 'label': 'Australian Dollar (AUD)', 'symbol': 'A\$'},
+      {'value': 'CHF', 'label': 'Swiss Franc (CHF)', 'symbol': 'Fr'},
+      {'value': 'CNY', 'label': 'Chinese Yuan (CNY)', 'symbol': '¥'},
+      {'value': 'INR', 'label': 'Indian Rupee (INR)', 'symbol': '₹'},
+      {'value': 'MXN', 'label': 'Mexican Peso (MXN)', 'symbol': '\$'},
+      {'value': 'BRL', 'label': 'Brazilian Real (BRL)', 'symbol': 'R\$'},
+      {'value': 'ZAR', 'label': 'South African Rand (ZAR)', 'symbol': 'R'},
+      {'value': 'CFA', 'label': 'CFA Franc (CFA)', 'symbol': 'CFA'},
       {'value': 'NGN', 'label': 'Nigerian Naira (NGN)', 'symbol': '₦'},
     ];
 
@@ -811,9 +830,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Text(c['symbol']!, style: const TextStyle(fontSize: 14)),
             ),
             title: Text(c['label']!),
-            onTap: () {
+            onTap: () async {
               Navigator.pop(context);
-              settingsProvider.updateSettings({'currency': c['value']});
+              settingsProvider.clearError();
+              await settingsProvider.updateSettings({'currency': c['value']});
+              if (!mounted) return;
+              if (settingsProvider.error != null) {
+                _showSnackBar(
+                  'Currency was not updated: ${settingsProvider.error}',
+                  isError: true,
+                );
+              } else {
+                _showSnackBar('Currency updated');
+              }
             },
           )),
           const SizedBox(height: 16),

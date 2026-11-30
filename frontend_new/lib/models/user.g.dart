@@ -17,6 +17,7 @@ User _$UserFromJson(Map<String, dynamic> json) => User(
           ? null
           : DateTime.parse(json['date_joined'] as String),
       profileImageUrl: json['profile_image_url'] as String?,
+      hasUsablePassword: json['has_usable_password'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$UserToJson(User instance) => <String, dynamic>{
@@ -28,4 +29,5 @@ Map<String, dynamic> _$UserToJson(User instance) => <String, dynamic>{
       'is_active': instance.isActive,
       'date_joined': instance.dateJoined?.toIso8601String(),
       'profile_image_url': instance.profileImageUrl,
+      'has_usable_password': instance.hasUsablePassword,
     };

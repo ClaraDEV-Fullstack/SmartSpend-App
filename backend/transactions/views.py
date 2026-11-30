@@ -1,17 +1,17 @@
 # transactions/views.py
-from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
-from .models import Transaction
-from .serializers import TransactionSerializer
-from django.db.models import Sum
-from drf_yasg.utils import swagger_auto_schema
+from django.db.models import Count, Q, Sum
 from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
+from rest_framework import status, viewsets
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
-from rest_framework import viewsets # Add this import
-from .models import Transaction, RecurringTransaction # Add RecurringTransaction
-from .serializers import TransactionSerializer, RecurringTransactionSerializer # Add Serializer
+from expense_tracker.currencies import DEFAULT_CURRENCY
+from settings_app.models import UserSetting
+
+from .models import RecurringTransaction, Transaction
+from .serializers import RecurringTransactionSerializer, TransactionSerializer
 
 @swagger_auto_schema(
     method='get',
@@ -48,7 +48,11 @@ def transaction_list(request):
     POST: Create new transaction
     """
     if request.method == 'GET':
-        transactions = Transaction.objects.filter(user=request.user)
+        transactions = (
+            Transaction.objects
+            .filter(user=request.user)
+            .select_related('category')
+        )
 
         # Optional filtering
         category_id = request.query_params.get('category')
@@ -66,37 +70,29 @@ def transaction_list(request):
         if end_date:
             transactions = transactions.filter(date__lte=end_date)
         if currency:
-            transactions = transactions.filter(currency=currency)
+            transactions = transactions.filter(currency=currency.upper())
 
         serializer = TransactionSerializer(transactions, many=True)
         return Response(serializer.data)
 
-    elif request.method == 'POST':
-        # Check if category_id is provided in request data
-        if 'category_id' not in request.data:
-            return Response(
-                {"error": "Category ID is required"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+    # POST
+    if 'category_id' not in request.data:
+        return Response(
+            {"error": "Category ID is required"},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
-        # Create a mutable copy of request data
-        data = request.data.copy()
+    data = request.data.copy()
 
-        # Set default currency if not provided
-        if 'currency' not in data:
-            # Get user's preferred currency if available
-            if hasattr(request.user, 'profile') and hasattr(request.user.profile, 'currency'):
-                data['currency'] = request.user.profile.currency
-            else:
-                data['currency'] = 'CFA'  # Default to CFA
+    if 'currency' not in data:
+        user_setting = UserSetting.objects.filter(user=request.user).only('currency').first()
+        data['currency'] = user_setting.currency if user_setting else DEFAULT_CURRENCY
 
-        # Pass the request context to the serializer
-        serializer = TransactionSerializer(data=data, context={'request': request})
-        if serializer.is_valid():
-            # FIXED: Remove user parameter from save() - it's set in the serializer
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    serializer = TransactionSerializer(data=data, context={'request': request})
+    if serializer.is_valid():
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(['POST'])
@@ -159,7 +155,9 @@ def transaction_detail(request, pk):
     DELETE: Delete transaction
     """
     try:
-        transaction = Transaction.objects.get(pk=pk, user=request.user)
+        transaction = Transaction.objects.select_related('category').get(
+            pk=pk, user=request.user
+        )
     except Transaction.DoesNotExist:
         return Response({'error': 'Transaction not found'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -249,29 +247,29 @@ def transaction_summary(request):
     if currency:
         transactions = transactions.filter(currency=currency)
 
-    # Group by currency for multi-currency support
+    # Aggregate in the database instead of loading every transaction.
     summary_by_currency = {}
-    for transaction in transactions:
-        curr = transaction.currency
-        if curr not in summary_by_currency:
-            summary_by_currency[curr] = {
-                'total_income': 0,
-                'total_expense': 0,
-                'balance': 0,
-                'total_transactions': 0
-            }
-
-        if transaction.type == 'income':
-            summary_by_currency[curr]['total_income'] += float(transaction.amount)
-        else:
-            summary_by_currency[curr]['total_expense'] += float(transaction.amount)
-
-        summary_by_currency[curr]['balance'] = summary_by_currency[curr]['total_income'] - summary_by_currency[curr]['total_expense']
-        summary_by_currency[curr]['total_transactions'] += 1
-
-    # Add net_flow for each currency
-    for curr, data in summary_by_currency.items():
-        data['net_flow'] = 'positive' if data['balance'] > 0 else 'negative' if data['balance'] < 0 else 'zero'
+    rows = (
+        transactions
+        .values('currency')
+        .annotate(
+            total_income=Sum('amount', filter=Q(type='income')),
+            total_expense=Sum('amount', filter=Q(type='expense')),
+            total_transactions=Count('id'),
+        )
+        .order_by('currency')
+    )
+    for row in rows:
+        income = float(row['total_income'] or 0)
+        expense = float(row['total_expense'] or 0)
+        balance = income - expense
+        summary_by_currency[row['currency']] = {
+            'total_income': income,
+            'total_expense': expense,
+            'balance': balance,
+            'total_transactions': row['total_transactions'],
+            'net_flow': 'positive' if balance > 0 else 'negative' if balance < 0 else 'zero',
+        }
 
     return Response(summary_by_currency)
 
@@ -286,5 +284,9 @@ class RecurringTransactionViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        # Only return recurring transactions for the logged-in user
-        return RecurringTransaction.objects.filter(user=self.request.user)
+        return (
+            RecurringTransaction.objects
+            .filter(user=self.request.user)
+            .select_related('category')
+            .order_by('next_run_date', 'id')
+        )

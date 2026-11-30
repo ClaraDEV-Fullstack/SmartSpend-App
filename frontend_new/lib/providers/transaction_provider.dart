@@ -1,20 +1,19 @@
 // lib/providers/transaction_provider.dart
 
-import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
 import '../models/transaction.dart';
-import '../services/transaction_service.dart';
 import '../services/local_database_service.dart';
-import '../services/sync_service.dart';
 import '../services/notification_service.dart';
+import '../services/sync_service.dart';
+import '../services/transaction_service.dart';
 
 class TransactionProvider with ChangeNotifier {
   final TransactionService _transactionService;
   final LocalDatabaseService _localDb;
   final SyncService _syncService;
   final NotificationService? _notificationService;
-
-  static int _tempIdCounter = -1;
 
   List<Transaction> _transactions = [];
   bool _isLoading = false;
@@ -38,13 +37,12 @@ class TransactionProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  int _nextTempId() => _tempIdCounter--;
+  int _nextTempId() => -DateTime.now().microsecondsSinceEpoch;
 
   bool _isNetworkError(Object e) {
-    if (e is SocketException) return true;
+    if (e is http.ClientException) return true;
     final message = e.toString().toLowerCase();
     return message.contains('no internet') ||
-        message.contains('socket') ||
         message.contains('connection') ||
         message.contains('network');
   }

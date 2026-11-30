@@ -62,6 +62,9 @@ class NotificationService with ChangeNotifier {
       onDidReceiveNotificationResponse: _onNotificationTapped,
     );
 
+    // Android 13+ and iOS require an explicit runtime permission request.
+    await requestPermissions();
+
     _isInitialized = true;
     debugPrint('NotificationService initialized');
   }

@@ -3,19 +3,11 @@ from django.conf import settings
 from categories.models import Category
 from datetime import time
 
+from expense_tracker.currencies import CURRENCY_CHOICES as SUPPORTED_CURRENCY_CHOICES
+
+
 class UserSetting(models.Model):
-    CURRENCY_CHOICES = [
-        ('USD', 'US Dollar'),
-        ('EUR', 'Euro'),
-        ('GBP', 'British Pound'),
-        ('JPY', 'Japanese Yen'),
-        ('CAD', 'Canadian Dollar'),
-        ('AUD', 'Australian Dollar'),
-        ('CFA', 'CFA Franc'),
-        ('CNY', 'Chinese Yuan'),
-        ('BRL', 'Brazilian Real'),
-        ('ZAR', 'South African Rand'),
-    ]
+    CURRENCY_CHOICES = SUPPORTED_CURRENCY_CHOICES
 
     THEME_CHOICES = [
         ('light', 'Light'),

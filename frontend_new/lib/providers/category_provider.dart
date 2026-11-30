@@ -1,6 +1,7 @@
 // lib/providers/category_provider.dart
-import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
 import '../models/category.dart';
 import '../services/category_service.dart';
 import '../services/local_database_service.dart';
@@ -10,8 +11,6 @@ class CategoryProvider with ChangeNotifier {
   final CategoryService _categoryService;
   final LocalDatabaseService _localDb;
   final SyncService _syncService;
-
-  static int _tempIdCounter = -1;
 
   List<Category> _categories = [];
   bool _isLoading = false;
@@ -30,13 +29,12 @@ class CategoryProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  int _nextTempId() => _tempIdCounter--;
+  int _nextTempId() => -DateTime.now().microsecondsSinceEpoch;
 
   bool _isNetworkError(Object e) {
-    if (e is SocketException) return true;
+    if (e is http.ClientException) return true;
     final message = e.toString().toLowerCase();
     return message.contains('no internet') ||
-        message.contains('socket') ||
         message.contains('connection') ||
         message.contains('network');
   }

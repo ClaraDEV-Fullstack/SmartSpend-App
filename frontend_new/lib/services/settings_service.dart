@@ -17,8 +17,6 @@ class SettingsService {
 
     final response = await _apiClient.get(url);  // ✅ Uses ApiClient
 
-    print('User settings status: ${response.statusCode}');
-    print('User settings body: ${response.body}');
 
     if (response.statusCode == 200) {
       return UserSetting.fromJson(jsonDecode(response.body));
@@ -45,8 +43,6 @@ class SettingsService {
 
     final response = await _apiClient.put(url, body: requestData);  // ✅ Uses ApiClient
 
-    print('Update user settings status: ${response.statusCode}');
-    print('Update user settings body: ${response.body}');
 
     if (response.statusCode == 200) {
       return UserSetting.fromJson(jsonDecode(response.body));

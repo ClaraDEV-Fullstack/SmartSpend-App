@@ -27,6 +27,7 @@ class ReportsProvider with ChangeNotifier {
     String? startDate,
     String? endDate,
     int? categoryId,
+    String? currency,
   }) async {
     _setLoading(true);
     try {
@@ -34,6 +35,7 @@ class ReportsProvider with ChangeNotifier {
         startDate: startDate,
         endDate: endDate,
         categoryId: categoryId,
+        currency: currency,
       );
     } catch (e) {
       _setError(e.toString());

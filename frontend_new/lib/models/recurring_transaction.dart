@@ -16,6 +16,8 @@ class RecurringTransaction {
   final double amount;
 
   final String description;
+
+  @JsonKey(fromJson: _categoryIdFromJson)
   final int categoryId;
   final String currency;
 
@@ -68,6 +70,17 @@ class RecurringTransaction {
   }
 
   static String _amountToJson(double amount) => amount.toString();
+
+  static int _categoryIdFromJson(dynamic value) {
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? 0;
+    if (value is Map) {
+      final nested = value['id'];
+      if (nested is num) return nested.toInt();
+      if (nested is String) return int.tryParse(nested) ?? 0;
+    }
+    return 0;
+  }
 
   // 2. FREQUENCY PARSER: Handles case sensitivity
   static RecurrenceFrequency _frequencyFromJson(dynamic value) {

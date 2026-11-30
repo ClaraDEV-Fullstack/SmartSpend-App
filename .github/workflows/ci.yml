@@ -26,9 +26,17 @@ jobs:
 
       - name: Run Django tests
         env:
-          SECRET_KEY: ci-test-secret-key
+          SECRET_KEY: ci-test-secret-key-0123456789-abcdefghijklmnopqrstuvwxyz
           DEBUG: 'True'
+          USE_SQLITE: 'True'
         run: python manage.py test
+
+      - name: Check for missing migrations
+        env:
+          SECRET_KEY: ci-test-secret-key-0123456789-abcdefghijklmnopqrstuvwxyz
+          DEBUG: 'True'
+          USE_SQLITE: 'True'
+        run: python manage.py makemigrations --check --dry-run
 
   flutter:
     runs-on: ubuntu-latest
@@ -51,3 +59,6 @@ jobs:
 
       - name: Test
         run: flutter test
+
+      - name: Build web
+        run: flutter build web --release

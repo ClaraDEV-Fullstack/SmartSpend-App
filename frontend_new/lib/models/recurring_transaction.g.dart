@@ -13,7 +13,9 @@ RecurringTransaction _$RecurringTransactionFromJson(
       type: json['type'] as String,
       amount: RecurringTransaction._parseAmount(json['amount']),
       description: json['description'] as String,
-      categoryId: (json['category_id'] as num).toInt(),
+      categoryId: RecurringTransaction._categoryIdFromJson(
+        json['category_id'] ?? json['category'],
+      ),
       currency: json['currency'] as String,
       frequency: RecurringTransaction._frequencyFromJson(json['frequency']),
       nextRunDate:

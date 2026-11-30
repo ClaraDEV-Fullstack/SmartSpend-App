@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../providers/reports_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/category_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../widgets/empty_states/empty_states.dart';
 import '../../theme/app_theme.dart';
 
@@ -475,7 +476,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            '${NumberFormat.currency(symbol: 'CFA ').format(summary['total_income'] ?? 0.0)}',
+                            '${_formatMoney(summary['total_income'] ?? 0.0)}',
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -536,7 +537,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            '${NumberFormat.currency(symbol: 'CFA ').format(summary['total_expense'] ?? 0.0)}',
+                            '${_formatMoney(summary['total_expense'] ?? 0.0)}',
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -589,7 +590,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
                     child: Text(
-                      '${NumberFormat.currency(symbol: 'CFA ').format(summary['net_balance'] ?? 0.0)}',
+                      '${_formatMoney(summary['net_balance'] ?? 0.0)}',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -625,8 +626,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         }
 
         final summary = reportsProvider.reportSummary?['summary'] ?? {};
-        final totalIncome = summary['total_income']?.toDouble() ?? 0.0;
-        final totalExpense = summary['total_expense']?.toDouble() ?? 0.0;
+        final totalIncome = _asDouble(summary['total_income']);
+        final totalExpense = _asDouble(summary['total_expense']);
         final total = totalIncome + totalExpense;
 
         return Container(
@@ -705,7 +706,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                           ),
                           Text(
-                            '${NumberFormat.currency(symbol: 'CFA ').format(totalIncome)}',
+                            '${_formatMoney(totalIncome)}',
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 13,
@@ -756,7 +757,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                           ),
                           Text(
-                            '${NumberFormat.currency(symbol: 'CFA ').format(totalExpense)}',
+                            '${_formatMoney(totalExpense)}',
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 13,
@@ -832,7 +833,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
             child: ReportEmptyState(
               onAddTransaction: () {
-                Navigator.pushNamed(context, '/add-transaction');
+                Navigator.pushNamed(context, '/transaction-form');
               },
             ),
           );
@@ -841,9 +842,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         final totalAmount = categoryBreakdown.fold<double>(
           0.0,
               (double sum, dynamic item) {
-            final amount = item['total'] is String
-                ? double.tryParse(item['total']) ?? 0.0
-                : item['total']?.toDouble() ?? 0.0;
+            final amount = _asDouble(item['total']);
             return sum + amount;
           },
         );
@@ -885,9 +884,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     ? Color(int.parse(item['color'].replaceAll('#', '0xFF')))
                     : Colors.grey;
 
-                final double amount = item['total'] is String
-                    ? double.tryParse(item['total']) ?? 0.0
-                    : item['total']?.toDouble() ?? 0.0;
+                final double amount = _asDouble(item['total']);
                 final percentage = totalAmount > 0 ? amount / totalAmount : 0.0;
 
                 return Padding(
@@ -917,7 +914,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                           ),
                           Text(
-                            '${NumberFormat.currency(symbol: 'CFA ').format(amount)}',
+                            '${_formatMoney(amount)}',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 14,
@@ -999,6 +996,53 @@ class _ReportsScreenState extends State<ReportsScreen> {
     });
   }
 
+  double _asDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value) ?? 0.0;
+    return 0.0;
+  }
+
+  String _formatMoney(dynamic value) {
+    final currency = context.read<SettingsProvider>().settings?.currency ?? 'USD';
+    final symbol = _getCurrencySymbol(currency);
+    return '$symbol${NumberFormat('#,##0.00').format(_asDouble(value))}';
+  }
+
+  String _getCurrencySymbol(String currency) {
+    switch (currency) {
+      case 'USD':
+        return '\$';
+      case 'EUR':
+        return '€';
+      case 'GBP':
+        return '£';
+      case 'CFA':
+        return 'CFA ';
+      case 'JPY':
+        return '¥';
+      case 'CAD':
+        return 'C\$';
+      case 'AUD':
+        return 'A\$';
+      case 'CHF':
+        return 'Fr';
+      case 'CNY':
+        return '¥';
+      case 'INR':
+        return '₹';
+      case 'MXN':
+        return '\$';
+      case 'BRL':
+        return 'R\$';
+      case 'ZAR':
+        return 'R';
+      case 'NGN':
+        return '₦';
+      default:
+        return '$currency ';
+    }
+  }
+
   Future<void> _loadReportData() async {
     setState(() {
       _isLoading = true;
@@ -1006,10 +1050,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     try {
       final reportsProvider = Provider.of<ReportsProvider>(context, listen: false);
+      final currency =
+          Provider.of<SettingsProvider>(context, listen: false).settings?.currency ?? 'USD';
       await reportsProvider.fetchReportSummary(
         startDate: _startDate?.toIso8601String().split('T')[0],
         endDate: _endDate?.toIso8601String().split('T')[0],
         categoryId: _selectedCategoryId,
+        currency: currency,
       );
     } catch (e) {
       if (!mounted) return;

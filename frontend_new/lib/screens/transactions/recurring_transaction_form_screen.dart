@@ -52,13 +52,32 @@ class _RecurringTransactionFormScreenState
       _endCondition = item.endDate != null ? 'date' : 'count';
     }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<CategoryProvider>().fetchCategories(type: _type);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _loadCategories();
+      if (!mounted) return;
       final settings = context.read<SettingsProvider>().settings;
       if (!_isEditing && settings != null) {
         setState(() => _currency = settings.currency);
       }
     });
+  }
+
+  Future<void> _loadCategories() async {
+    final categoryProvider = context.read<CategoryProvider>();
+    await categoryProvider.fetchCategories(type: _type);
+    if (!mounted || !_isEditing || widget.recurringTransaction == null) return;
+
+    final existingId = widget.recurringTransaction!.categoryId;
+    Category? match;
+    for (final category in categoryProvider.categories) {
+      if (category.id == existingId) {
+        match = category;
+        break;
+      }
+    }
+    if (match != null) {
+      setState(() => _selectedCategory = match);
+    }
   }
 
   @override
@@ -156,6 +175,9 @@ class _RecurringTransactionFormScreenState
                 if (double.tryParse(value.trim()) == null) {
                   return 'Enter a valid amount';
                 }
+                if ((double.tryParse(value.trim()) ?? 0) <= 0) {
+                  return 'Amount must be greater than zero';
+                }
                 return null;
               },
             ),
@@ -200,7 +222,7 @@ class _RecurringTransactionFormScreenState
                 final date = await showDatePicker(
                   context: context,
                   initialDate: _nextRunDate,
-                  firstDate: DateTime.now(),
+                  firstDate: DateTime(2000),
                   lastDate: DateTime(2100),
                 );
                 if (date != null) setState(() => _nextRunDate = date);
@@ -240,10 +262,17 @@ class _RecurringTransactionFormScreenState
                 ),
                 trailing: const Icon(Icons.event),
                 onTap: () async {
+                  final firstDate = _nextRunDate.isAfter(DateTime(2000))
+                      ? _nextRunDate
+                      : DateTime(2000);
+                  final proposedInitial =
+                      _endDate ?? _nextRunDate.add(const Duration(days: 365));
                   final date = await showDatePicker(
                     context: context,
-                    initialDate: _endDate ?? _nextRunDate.add(const Duration(days: 365)),
-                    firstDate: _nextRunDate,
+                    initialDate: proposedInitial.isBefore(firstDate)
+                        ? firstDate
+                        : proposedInitial,
+                    firstDate: firstDate,
                     lastDate: DateTime(2100),
                   );
                   if (date != null) setState(() => _endDate = date);

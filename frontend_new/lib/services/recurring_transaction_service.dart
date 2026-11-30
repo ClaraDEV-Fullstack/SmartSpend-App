@@ -12,16 +12,36 @@ class RecurringTransactionService {
   // ❌ REMOVED: _getHeaders() method
 
   Future<List<RecurringTransaction>> getRecurringTransactions() async {
-    final url = ApiConfig.fullUrl(ApiConfig.recurringTransactions);
+    final firstUri = Uri.parse(ApiConfig.fullUrl(ApiConfig.recurringTransactions))
+        .replace(queryParameters: {'page_size': '50'});
 
-    final response = await _apiClient.get(url);  // ✅ Uses ApiClient
+    final items = <RecurringTransaction>[];
+    String? nextUrl = firstUri.toString();
+    var pageCount = 0;
 
-    if (response.statusCode == 200) {
-      final List<dynamic> jsonData = json.decode(response.body);
-      return jsonData.map((json) => RecurringTransaction.fromJson(json)).toList();
-    } else {
-      throw Exception('Failed to load recurring transactions: ${response.body}');
+    while (nextUrl != null && pageCount < 20) {
+      final response = await _apiClient.get(nextUrl);
+      if (response.statusCode != 200) {
+        throw Exception('Failed to load recurring transactions');
+      }
+
+      final dynamic data = json.decode(response.body);
+      if (data is List) {
+        items.addAll(data.map((json) => RecurringTransaction.fromJson(json)));
+        nextUrl = null;
+      } else if (data is Map<String, dynamic> && data.containsKey('results')) {
+        items.addAll(
+          (data['results'] as List)
+              .map((json) => RecurringTransaction.fromJson(json)),
+        );
+        nextUrl = data['next'] as String?;
+      } else {
+        throw Exception('Unexpected recurring transaction response');
+      }
+      pageCount += 1;
     }
+
+    return items;
   }
 
   Future<RecurringTransaction> createRecurringTransaction(RecurringTransaction transaction) async {

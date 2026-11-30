@@ -252,7 +252,6 @@ class AiProvider with ChangeNotifier {
         return true;
 
       default:
-        print('Unknown action type: ${action.type}');
         return false;
     }
   }

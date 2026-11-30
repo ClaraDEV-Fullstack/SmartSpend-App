@@ -90,35 +90,31 @@ class ExportService {
       }
 
       final pdf = pw.Document();
-      final currency = transactions.first.currency;
-      final currencySymbol = _getCurrencySymbol(currency);
 
-      // Calculate totals
-      double totalIncome = 0;
-      double totalExpense = 0;
-      final Map<String, double> categoryTotals = {};
+      // Keep currencies separate: a PDF that sums USD and EUR into one
+      // "balance" is financially invalid.
+      final currencies = transactions.map((t) => t.currency).toSet().toList()..sort();
+      final incomeByCurrency = <String, double>{};
+      final expenseByCurrency = <String, double>{};
+      final categoryTotalsByCurrency = <String, Map<String, double>>{};
 
-      for (var t in transactions) {
+      for (final t in transactions) {
         if (t.type.toLowerCase() == 'income') {
-          totalIncome += t.amount;
+          incomeByCurrency[t.currency] =
+              (incomeByCurrency[t.currency] ?? 0) + t.amount;
         } else {
-          totalExpense += t.amount;
+          expenseByCurrency[t.currency] =
+              (expenseByCurrency[t.currency] ?? 0) + t.amount;
+          final categoryTotals =
+              categoryTotalsByCurrency.putIfAbsent(t.currency, () => {});
           categoryTotals[t.category.name] =
               (categoryTotals[t.category.name] ?? 0) + t.amount;
         }
       }
 
-      final netBalance = totalIncome - totalExpense;
-
-      // Sort transactions by date (newest first)
       final sortedTransactions = List<Transaction>.from(transactions)
         ..sort((a, b) => b.date.compareTo(a.date));
 
-      // Sort categories by amount
-      final sortedCategories = categoryTotals.entries.toList()
-        ..sort((a, b) => b.value.compareTo(a.value));
-
-      // Build PDF
       pdf.addPage(
         pw.MultiPage(
           pageFormat: PdfPageFormat.a4,
@@ -126,29 +122,51 @@ class ExportService {
           header: (context) => _buildPdfHeader(reportTitle),
           footer: (context) => _buildPdfFooter(context),
           build: (pw.Context context) {
-            return [
-              // Summary Section
-              _buildSummarySection(
-                totalIncome: totalIncome,
-                totalExpense: totalExpense,
-                netBalance: netBalance,
-                currencySymbol: currencySymbol,
-              ),
-              pw.SizedBox(height: 20),
+            final widgets = <pw.Widget>[];
+            for (final currency in currencies) {
+              final totalIncome = incomeByCurrency[currency] ?? 0;
+              final totalExpense = expenseByCurrency[currency] ?? 0;
+              final netBalance = totalIncome - totalExpense;
+              final currencySymbol = _getCurrencySymbol(currency);
+              final categoryTotals =
+                  categoryTotalsByCurrency[currency] ?? <String, double>{};
+              final sortedCategories = categoryTotals.entries.toList()
+                ..sort((a, b) => b.value.compareTo(a.value));
 
-              // Category Breakdown
-              if (sortedCategories.isNotEmpty) ...[
-                _buildCategoryBreakdown(
-                  sortedCategories,
-                  totalExpense,
-                  currencySymbol,
+              widgets.add(
+                pw.Text(
+                  'Currency: $currency',
+                  style: pw.TextStyle(
+                    fontSize: 14,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.blueGrey800,
+                  ),
                 ),
-                pw.SizedBox(height: 20),
-              ],
+              );
+              widgets.add(pw.SizedBox(height: 8));
+              widgets.add(
+                _buildSummarySection(
+                  totalIncome: totalIncome,
+                  totalExpense: totalExpense,
+                  netBalance: netBalance,
+                  currencySymbol: currencySymbol,
+                ),
+              );
+              if (sortedCategories.isNotEmpty) {
+                widgets.add(pw.SizedBox(height: 16));
+                widgets.add(
+                  _buildCategoryBreakdown(
+                    sortedCategories,
+                    totalExpense,
+                    currencySymbol,
+                  ),
+                );
+              }
+              widgets.add(pw.SizedBox(height: 20));
+            }
 
-              // Transactions Table
-              _buildTransactionsTable(sortedTransactions, currencySymbol),
-            ];
+            widgets.add(_buildTransactionsTable(sortedTransactions));
+            return widgets;
           },
         ),
       );
@@ -441,7 +459,6 @@ class ExportService {
 
   static pw.Widget _buildTransactionsTable(
       List<Transaction> transactions,
-      String currencySymbol,
       ) {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -501,7 +518,7 @@ class ExportService {
                         : t.description,
                   ),
                   _buildTableCell(
-                    '$amountPrefix$currencySymbol${_formatNumber(t.amount)}',
+                    '$amountPrefix${t.currency} ${_formatNumber(t.amount)}',
                     color: amountColor,
                     alignRight: true,
                   ),

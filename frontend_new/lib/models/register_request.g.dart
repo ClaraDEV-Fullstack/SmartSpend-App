@@ -13,7 +13,7 @@ RegisterRequest _$RegisterRequestFromJson(Map<String, dynamic> json) =>
       firstName: json['first_name'] as String,
       lastName: json['last_name'] as String,
       password: json['password'] as String,
-      password2: json['password2'] as String,
+      password2: json['password_confirm'] as String,
     );
 
 Map<String, dynamic> _$RegisterRequestToJson(RegisterRequest instance) =>
@@ -23,5 +23,5 @@ Map<String, dynamic> _$RegisterRequestToJson(RegisterRequest instance) =>
       'first_name': instance.firstName,
       'last_name': instance.lastName,
       'password': instance.password,
-      'password2': instance.password2,
+      'password_confirm': instance.password2,
     };

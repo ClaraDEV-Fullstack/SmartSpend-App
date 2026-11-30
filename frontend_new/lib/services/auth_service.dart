@@ -1,29 +1,49 @@
 // lib/core/services/auth_service.dart
 
+import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
-import 'package:http/http.dart' as http;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import '../config/api_config.dart';
-import '../../models/register_request.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:http/http.dart' as http;
+
 import '../../models/login_request.dart';
+import '../../models/register_request.dart';
 import '../../models/user.dart';
+import '../config/api_config.dart';
 import 'api_client.dart';
 
 class AuthService {
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   final ApiClient _apiClient = ApiClient();
 
-  // Google Sign-In instance
-  final GoogleSignIn _googleSignIn = GoogleSignIn(
-    clientId:
-        '459725446333-8q6go1hd3lkh6amjq8j8tlmt9f5l7vcf.apps.googleusercontent.com',
-    scopes: [
-      'email',
-      'profile',
-    ],
+  static const String _googleClientId = String.fromEnvironment(
+    'GOOGLE_CLIENT_ID',
+    defaultValue: '459725446333-8q6go1hd3lkh6amjq8j8tlmt9f5l7vcf.apps.googleusercontent.com',
   );
+
+  // serverClientId is required on Android/iOS to receive an ID token that the
+  // Django backend can verify. The web build uses clientId only.
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    clientId: _googleClientId,
+    serverClientId: kIsWeb ? null : _googleClientId,
+    scopes: const ['email', 'profile'],
+  );
+
+  Future<void> _clearLocalUserData() async {
+    for (final boxName in ['transactions', 'categories', 'syncQueue']) {
+      try {
+        final box = Hive.isBoxOpen(boxName)
+            ? Hive.box(boxName)
+            : await Hive.openBox(boxName);
+        await box.clear();
+      } catch (_) {
+        // A corrupt/absent local box should never prevent logout.
+      }
+    }
+  }
 
   // ===========================
   // 🧍‍♀️ AUTHENTICATION
@@ -40,10 +60,7 @@ class AuthService {
           'Accept': 'application/json',
         },
         body: jsonEncode(request.toJson()),
-      );
-
-      print('Register status: ${response.statusCode}');
-      print('Register body: ${response.body}');
+      ).timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 201) {
         final loginReq = LoginRequest(
@@ -55,8 +72,10 @@ class AuthService {
       } else {
         return _handleErrorResponse(response, 'Failed to register');
       }
-    } on SocketException {
+    } on http.ClientException {
       throw Exception('No internet connection.');
+    } on TimeoutException {
+      throw Exception('The server took too long to respond.');
     } on FormatException {
       throw Exception('Invalid response format.');
     }
@@ -73,10 +92,7 @@ class AuthService {
           'Accept': 'application/json',
         },
         body: jsonEncode(request.toJson()),
-      );
-
-      print('Login status: ${response.statusCode}');
-      print('Login body: ${response.body}');
+      ).timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
@@ -88,8 +104,10 @@ class AuthService {
       } else {
         _handleErrorResponse(response, 'Login failed');
       }
-    } on SocketException {
+    } on http.ClientException {
       throw Exception('No internet connection.');
+    } on TimeoutException {
+      throw Exception('The server took too long to respond.');
     } on FormatException {
       throw Exception('Invalid response format.');
     }
@@ -112,10 +130,13 @@ class AuthService {
       // Get authentication details
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
 
-      print('Google Sign-In successful: ${googleUser.email}');
-      print('Access Token: ${googleAuth.accessToken?.substring(0, 20)}...');
+      if (googleAuth.idToken == null) {
+        throw Exception(
+          'Google did not return an ID token. Check the OAuth server client configuration.',
+        );
+      }
 
-      // Send Google token to your backend for verification
+      // The backend verifies the ID token and ignores client-supplied identity.
       final url = Uri.parse('${ApiConfig.baseUrl}/api/auth/google/');
 
       final response = await http.post(
@@ -125,16 +146,9 @@ class AuthService {
           'Accept': 'application/json',
         },
         body: jsonEncode({
-          'access_token': googleAuth.accessToken,
           'id_token': googleAuth.idToken,
-          'email': googleUser.email,
-          'display_name': googleUser.displayName ?? '',
-          'photo_url': googleUser.photoUrl ?? '',
         }),
-      );
-
-      print('Google auth backend status: ${response.statusCode}');
-      print('Google auth backend body: ${response.body}');
+      ).timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
@@ -148,11 +162,10 @@ class AuthService {
       } else {
         return _handleErrorResponse(response, 'Google sign-in failed');
       }
-    } on SocketException {
+    } on http.ClientException {
       throw Exception('No internet connection.');
-    } catch (e) {
-      print('Google Sign-In error: $e');
-      rethrow;
+    } on TimeoutException {
+      throw Exception('The server took too long to respond.');
     }
   }
 
@@ -167,8 +180,8 @@ class AuthService {
       if (await _googleSignIn.isSignedIn()) {
         await _googleSignIn.signOut();
       }
-    } catch (e) {
-      print('Error signing out from Google: $e');
+    } catch (_) {
+      // Local session cleanup must not fail because Google is unavailable.
     }
   }
 
@@ -178,8 +191,8 @@ class AuthService {
       if (await _googleSignIn.isSignedIn()) {
         await _googleSignIn.disconnect();
       }
-    } catch (e) {
-      print('Error disconnecting Google: $e');
+    } catch (_) {
+      // Disconnect is best-effort.
     }
   }
 
@@ -198,12 +211,8 @@ class AuthService {
       ApiConfig.fullUrl(ApiConfig.profile),
     );
 
-    print('Profile status: ${response.statusCode}');
-    print('Profile body: ${response.body}');
-
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
-      print('Profile image URL: ${data['profile_image_url']}');
       return User.fromJson(data);
     } else {
       throw Exception('Failed to get profile');
@@ -219,9 +228,6 @@ class AuthService {
         'new_password': newPassword,
       },
     );
-
-    print('Change password status: ${response.statusCode}');
-    print('Change password body: ${response.body}');
 
     if (response.statusCode != 200) {
       _handleErrorResponse(response, 'Failed to change password');
@@ -245,9 +251,6 @@ class AuthService {
       '${ApiConfig.baseUrl}${ApiConfig.profile}',
       body: body,
     );
-
-    print('Update Profile status: ${response.statusCode}');
-    print('Update Profile body: ${response.body}');
 
     if (response.statusCode == 200) {
       try {
@@ -292,6 +295,44 @@ class AuthService {
     }
   }
 
+  Future<void> requestPasswordReset(String email) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}${ApiConfig.passwordResetRequest}'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({'email': email.trim()}),
+    ).timeout(const Duration(seconds: 30));
+
+    if (response.statusCode != 200) {
+      _handleErrorResponse(response, 'Could not request a password reset');
+    }
+  }
+
+  Future<void> confirmPasswordReset({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}${ApiConfig.passwordResetConfirm}'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({
+        'email': email.trim(),
+        'code': code.trim(),
+        'new_password': newPassword,
+      }),
+    ).timeout(const Duration(seconds: 30));
+
+    if (response.statusCode != 200) {
+      _handleErrorResponse(response, 'Could not reset the password');
+    }
+  }
+
   // ===========================
   // 🔐 TOKEN MANAGEMENT
   // ===========================
@@ -322,17 +363,24 @@ class AuthService {
           body: {'refresh': refreshToken},
         );
       } catch (_) {
-        // Continue local logout even if server blacklist fails
+        // Continue local logout even if server blacklist fails.
       }
     }
 
-    await signOutFromGoogle();
-    await _secureStorage.deleteAll();
+    try {
+      await signOutFromGoogle();
+    } finally {
+      await _secureStorage.deleteAll();
+      await _clearLocalUserData();
+    }
   }
 
   Future<String?> getValidAccessToken() async {
     String? accessToken = await getAccessToken();
-    if (accessToken == null) return null;
+    if (accessToken == null) {
+      // An access token may have been removed while the refresh token remains.
+      return getRefreshToken() == null ? null : refreshAccessToken();
+    }
 
     try {
       final parts = accessToken.split('.');
@@ -370,10 +418,7 @@ class AuthService {
           'Accept': 'application/json',
         },
         body: jsonEncode({'refresh': refreshToken}),
-      );
-
-      print('Token refresh status: ${response.statusCode}');
-      print('Token refresh body: ${response.body}');
+      ).timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -394,8 +439,10 @@ class AuthService {
         await logout();
         return null;
       }
-    } on SocketException {
+    } on http.ClientException {
       throw Exception('No internet connection.');
+    } on TimeoutException {
+      throw Exception('The server took too long to respond.');
     } on FormatException {
       throw Exception('Invalid token refresh response format.');
     }
@@ -406,21 +453,38 @@ class AuthService {
   // ===========================
 
   dynamic _handleErrorResponse(http.Response response, String defaultMessage) {
+    String message = defaultMessage;
     try {
       final errorData = jsonDecode(response.body);
       if (errorData is Map<String, dynamic>) {
-        if (errorData.containsKey('detail')) {
-          throw Exception(errorData['detail']);
-        } else if (errorData.containsKey('message')) {
-          throw Exception(errorData['message']);
-        } else if (errorData.containsKey('error')) {
-          throw Exception(errorData['error']);
+        final detail = errorData['detail'];
+        final nonField = errorData['non_field_errors'];
+        final error = errorData['error'];
+        final apiMessage = errorData['message'];
+
+        if (detail != null) {
+          message = detail.toString();
+        } else if (nonField is List && nonField.isNotEmpty) {
+          message = nonField.first.toString();
+        } else if (error != null) {
+          message = error is List ? error.join('\n') : error.toString();
+        } else if (apiMessage != null) {
+          message = apiMessage.toString();
+        } else {
+          final errors = <String>[];
+          errorData.forEach((key, value) {
+            if (value is List && value.isNotEmpty) {
+              errors.add('$key: ${value.join(', ')}');
+            } else if (value is String && value.isNotEmpty) {
+              errors.add('$key: $value');
+            }
+          });
+          if (errors.isNotEmpty) message = errors.join('\n');
         }
       }
-      throw Exception('$defaultMessage: ${response.statusCode}');
-    } catch (e) {
-      if (e is Exception) throw e;
-      throw Exception('$defaultMessage: ${response.statusCode} - ${response.body}');
+    } catch (_) {
+      // Fall back to the supplied message; never surface an HTML error page.
     }
+    throw Exception(message);
   }
 }

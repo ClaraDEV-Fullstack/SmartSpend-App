@@ -11,10 +11,10 @@ Modern cross-platform personal finance app (Mobile & Web) for tracking expenses,
 ## Features
 
 - Cross-platform: Android, iOS, Web, Windows
-- Secure auth: email/password, Google Sign-In, biometric unlock
+- Secure auth: email/password, Google Sign-In, biometric unlock, password reset
 - Offline-first: transaction & category sync queues
 - Dashboard charts, budget alerts, CSV/PDF export
-- Recurring transactions + AI assistant
+- Recurring transactions + AI assistant with confirmable actions
 - English/French localization
 
 ## Tech Stack
@@ -51,6 +51,14 @@ python manage.py runserver
 
 Set `USE_SQLITE=True` in `.env` for local dev without MySQL.
 
+Generate a real secret before starting the server:
+
+```bash
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Paste the result into `SECRET_KEY` in `.env`. `DEBUG` now defaults to `False`; set `DEBUG=True` only for local development. `CORS_ALLOW_ALL_ORIGINS` is also opt-in and should remain `False` in production.
+
 ### 2. Frontend
 
 ```bash
@@ -59,7 +67,27 @@ flutter pub get
 flutter run -d chrome --web-port=5000
 ```
 
+For a deployed API, pass the URL at build time instead of editing source:
+
+```bash
+flutter run --dart-define=API_BASE_URL=https://api.example.com
+flutter build web --dart-define=API_BASE_URL=https://api.example.com
+```
+
+Android development can reach `http://10.0.2.2:8000`; the checked-in network security config only permits cleartext for localhost/emulator hosts. Use HTTPS for all deployed hosts.
+
 Full setup details (Google OAuth, env vars, tests): see **[frontend_new/README.md](frontend_new/README.md)**.
+
+## Recurring transactions
+
+Recurring rules are executed by a management command. Run it once per day from cron, Task Scheduler, or your deployment scheduler:
+
+```bash
+cd backend
+python manage.py process_recurring_transactions
+```
+
+The command is atomic per rule, catches up missed occurrences, handles leap days, and skips rules whose category was deleted. It must be scheduled externally; the repository does not include a running scheduler.
 
 ## Contributing
 

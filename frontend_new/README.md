@@ -5,14 +5,15 @@ Cross-platform personal finance app built with **Flutter** and **Django REST Fra
 ## Features
 
 - Email/password auth + Google Sign-In (server-side token verification)
+- Password reset via expiring one-time email codes
 - Session restore, biometric unlock, secure logout with JWT blacklist
 - Account deletion (password or `DELETE` confirmation for OAuth users)
 - Offline sync for transactions and categories (auto-sync on reconnect)
 - Dashboard charts: income vs expense bar chart + spending pie chart (`fl_chart`)
 - English/French UI with in-app language picker
-- Recurring transactions (create, edit, delete) + backend cron command
+- Recurring transactions (create, edit, delete) + atomic backend catch-up command
 - Budget alerts, local notifications, CSV/PDF export
-- AI assistant with persisted chat history (local rules + Hugging Face fallback)
+- AI assistant with persisted chat history and confirmable transaction actions
 
 ## Tech Stack
 
@@ -135,11 +136,23 @@ See `backend/.env.example`. Key options:
 
 | Variable | Role |
 |----------|------|
-| `SECRET_KEY` | Django signing key |
+| `SECRET_KEY` | Django signing key (required, at least 32 random characters) |
+| `DEBUG` | Defaults to `False`; set `True` only for local development |
 | `USE_SQLITE` | `True` for local SQLite, `False` for MySQL |
 | `GOOGLE_CLIENT_ID` | Google ID token verification |
 | `HUGGINGFACE_API_KEY` | Hugging Face AI fallback |
 | `DB_*` | MySQL settings (when `USE_SQLITE=False`) |
+| `CORS_ALLOW_ALL_ORIGINS` | Opt-in for local Flutter Web only |
+| `SECURE_SSL_REDIRECT` | Enable HTTPS redirect in production |
+
+The Flutter app accepts build-time configuration:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://localhost:8000
+flutter run --dart-define=GOOGLE_CLIENT_ID=<web-client-id>
+```
+
+`API_BASE_URL` defaults to localhost/Android-emulator addresses when omitted. Production builds must pass an HTTPS URL.
 
 **Never commit `backend/.env` or `backend/db.sqlite3`.**
 

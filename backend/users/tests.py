@@ -1,7 +1,15 @@
+from datetime import date
+import re
+
 from django.contrib.auth import get_user_model
+from django.core import mail
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
+
+from categories.models import Category
+from transactions.models import Transaction
 
 User = get_user_model()
 
@@ -117,6 +125,68 @@ class UserAuthTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertFalse(User.objects.filter(email='google@example.com').exists())
 
+    def test_registration_rejects_weak_numeric_password(self):
+        response = self.client.post(
+            self.register_url,
+            {
+                **self.user_data,
+                'email': 'weak@example.com',
+                'username': 'weakuser',
+                'password': '12345678',
+                'password_confirm': '12345678',
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('password', response.data)
+
+    def test_profile_reports_usable_password_flag(self):
+        token = self._register_and_login()
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+        response = self.client.get(self.profile_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data['has_usable_password'])
+
+    def test_delete_account_with_transactions_succeeds(self):
+        token = self._register_and_login()
+        user = User.objects.get(email=self.user_data['email'])
+        category = Category.objects.create(
+            user=user,
+            name='Delete Me',
+            type='expense',
+            color='#FF0000',
+            icon='home',
+        )
+        Transaction.objects.create(
+            user=user,
+            category=category,
+            type='expense',
+            amount='1.00',
+            description='Linked transaction',
+            date=date.today(),
+            currency='USD',
+        )
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+        response = self.client.post(
+            self.delete_url,
+            {'password': self.user_data['password']},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(User.objects.filter(email=self.user_data['email']).exists())
+        self.assertFalse(Transaction.objects.filter(description='Linked transaction').exists())
+
+    @override_settings(GOOGLE_CLIENT_ID=None)
+    def test_google_login_fails_closed_without_client_id(self):
+        response = self.client.post(
+            reverse('google_login'),
+            {'email': 'victim@example.com', 'display_name': 'Victim'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertFalse(User.objects.filter(email='victim@example.com').exists())
+
 
 class LogoutTests(APITestCase):
     def setUp(self):
@@ -155,3 +225,77 @@ class LogoutTests(APITestCase):
             format='json',
         )
         self.assertEqual(refresh_response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class PasswordResetTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='reset@example.com',
+            username='resetuser',
+            password='StrongPass123',
+        )
+
+    def test_request_and_confirm_reset(self):
+        response = self.client.post(
+            reverse('password-reset-request'),
+            {'email': 'reset@example.com'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 1)
+
+        match = re.search(r'\b(\d{6})\b', mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        code = match.group(1)
+
+        confirm = self.client.post(
+            reverse('password-reset-confirm'),
+            {
+                'email': 'reset@example.com',
+                'code': code,
+                'new_password': 'NewStrongPass456',
+            },
+            format='json',
+        )
+        self.assertEqual(confirm.status_code, status.HTTP_200_OK, confirm.data)
+
+        old_login = self.client.post(
+            reverse('login'),
+            {'email': 'reset@example.com', 'password': 'StrongPass123'},
+            format='json',
+        )
+        self.assertEqual(old_login.status_code, status.HTTP_400_BAD_REQUEST)
+
+        new_login = self.client.post(
+            reverse('login'),
+            {'email': 'reset@example.com', 'password': 'NewStrongPass456'},
+            format='json',
+        )
+        self.assertEqual(new_login.status_code, status.HTTP_200_OK)
+
+    def test_invalid_code_is_rejected(self):
+        self.client.post(
+            reverse('password-reset-request'),
+            {'email': 'reset@example.com'},
+            format='json',
+        )
+        response = self.client.post(
+            reverse('password-reset-confirm'),
+            {
+                'email': 'reset@example.com',
+                'code': '000000',
+                'new_password': 'NewStrongPass456',
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_unknown_email_does_not_reveal_account_existence(self):
+        response = self.client.post(
+            reverse('password-reset-request'),
+            {'email': 'nobody@example.com'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 0)

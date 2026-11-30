@@ -13,39 +13,42 @@ class CategoryService {
   // ❌ REMOVED: _getHeaders() method - ApiClient handles this
 
   Future<List<Category>> getCategories({String? type}) async {
-    // Build URL with optional type filter
-    String url = '${ApiConfig.baseUrl}${ApiConfig.categories}';
-    if (type != null) {
-      url += '?type=$type';
-    }
+    final firstUri = Uri.parse('${ApiConfig.baseUrl}${ApiConfig.categories}').replace(
+      queryParameters: {
+        if (type != null) 'type': type,
+        'page_size': '50',
+      },
+    );
 
-    final response = await _apiClient.get(url);  // ✅ Uses ApiClient
+    final categories = <Category>[];
+    String? nextUrl = firstUri.toString();
+    var pageCount = 0;
 
-    print('Categories status: ${response.statusCode}');
-    print('Categories body: ${response.body}');
+    while (nextUrl != null && pageCount < 20) {
+      final response = await _apiClient.get(nextUrl);
+      if (response.statusCode != 200) {
+        return _handleErrorResponse(response, 'Failed to load categories');
+      }
 
-    if (response.statusCode == 200) {
       final dynamic data = jsonDecode(response.body);
-
-      // Handle paginated response
       if (data is Map<String, dynamic> && data.containsKey('results')) {
-        final List<dynamic> results = data['results'];
-        return results.map((json) => Category.fromJson(json)).toList();
-      }
-      // Handle direct list
-      else if (data is List) {
-        return data.map((json) => Category.fromJson(json)).toList();
-      }
-      // Handle single object
-      else if (data is Map<String, dynamic>) {
-        return [Category.fromJson(data)];
-      }
-      else {
+        categories.addAll(
+          (data['results'] as List).map((json) => Category.fromJson(json)),
+        );
+        nextUrl = data['next'] as String?;
+      } else if (data is List) {
+        categories.addAll(data.map((json) => Category.fromJson(json)));
+        nextUrl = null;
+      } else if (data is Map<String, dynamic>) {
+        categories.add(Category.fromJson(data));
+        nextUrl = null;
+      } else {
         throw Exception('Unexpected response format');
       }
-    } else {
-      return _handleErrorResponse(response, 'Failed to load categories');
+      pageCount += 1;
     }
+
+    return categories;
   }
 
   Future<Category> createCategory(Category category) async {
@@ -56,8 +59,6 @@ class CategoryService {
       body: category.toJson(),
     );
 
-    print('Create category status: ${response.statusCode}');
-    print('Create category body: ${response.body}');
 
     if (response.statusCode == 201) {
       final Map<String, dynamic> data = jsonDecode(response.body);
@@ -75,8 +76,6 @@ class CategoryService {
       body: category.toJson(),
     );
 
-    print('Update category status: ${response.statusCode}');
-    print('Update category body: ${response.body}');
 
     if (response.statusCode == 200) {
       final Map<String, dynamic> data = jsonDecode(response.body);
@@ -91,8 +90,6 @@ class CategoryService {
 
     final response = await _apiClient.delete(url);  // ✅ Uses ApiClient
 
-    print('Delete category status: ${response.statusCode}');
-    print('Delete category body: ${response.body}');
 
     if (response.statusCode != 204 && response.statusCode != 200) {
       _handleErrorResponse(response, 'Failed to delete category');

@@ -12,11 +12,22 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 import sys
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def env_bool(name, default=False):
+    return os.getenv(name, str(default)).strip().lower() in {'1', 'true', 'yes', 'on'}
+
+
+def env_list(name, default=''):
+    return [item.strip() for item in os.getenv(name, default).split(',') if item.strip()]
+
 
 # === AI Configuration ===
 HUGGINGFACE_API_KEY = os.getenv('HUGGINGFACE_API_KEY')
@@ -25,18 +36,30 @@ HUGGINGFACE_MODEL = 'mistralai/Mistral-7B-Instruct-v0.3'
 # === Google Sign-In ===
 GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID')
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv(
-    'SECRET_KEY',
-    'django-insecure-hknm=vl0&!r0tqmp7st(zlv*su32u0&a)p*(s8e=3n%07%7fmd',
-)
+DEBUG = env_bool('DEBUG', False)
 
-DEBUG = os.getenv('DEBUG', 'True').lower() == 'true'
+# SECURITY WARNING: never run a deployment on the old built-in fallback key.
+SECRET_KEY = os.getenv('SECRET_KEY', '').strip()
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        'SECRET_KEY must be set. Generate one with: '
+        'python -c "from django.core.management.utils import get_random_secret_key; '
+        'print(get_random_secret_key())"'
+    )
+if (
+    len(SECRET_KEY) < 32
+    or SECRET_KEY.startswith('django-insecure-')
+    or 'change-me' in SECRET_KEY
+    or 'replace-with' in SECRET_KEY
+):
+    raise ImproperlyConfigured(
+        'SECRET_KEY is too weak or is a placeholder. Use a random value of at least 32 characters.'
+    )
 
-ALLOWED_HOSTS = os.getenv(
+ALLOWED_HOSTS = env_list(
     'ALLOWED_HOSTS',
     '127.0.0.1,localhost,10.0.2.2',
-).split(',')
+)
 
 
 
@@ -85,22 +108,30 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
-
+    'DEFAULT_THROTTLE_CLASSES': (
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ),
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': os.getenv('THROTTLE_ANON', '60/min'),
+        'user': os.getenv('THROTTLE_USER', '2000/hour'),
+        'auth': os.getenv('THROTTLE_AUTH', '30/min'),
+        'password': os.getenv('THROTTLE_PASSWORD', '10/min'),
+        'ai': os.getenv('THROTTLE_AI', '60/hour'),
+        'upload': os.getenv('THROTTLE_UPLOAD', '30/hour'),
+    },
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 10,
     'DEFAULT_VERSIONING_CLASS': 'rest_framework.versioning.NamespaceVersioning',
-
+    # Keep decimal fields as numbers for Flutter clients. The app parses both
+    # string and numeric amounts, but reports expect numeric values.
+    'COERCE_DECIMAL_TO_STRING': False,
 }
-
-
-
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
-    "corsheaders.middleware.CorsMiddleware",
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
-
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -108,14 +139,41 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-# For quick testing:
-CORS_ALLOW_ALL_ORIGINS = True
+# CORS is restricted by default. For local Flutter Web development, either
+# keep the localhost origins below or set CORS_ALLOW_ALL_ORIGINS=True.
+CORS_ALLOW_ALL_ORIGINS = env_bool('CORS_ALLOW_ALL_ORIGINS', False)
+CORS_ALLOWED_ORIGINS = env_list(
+    'CORS_ALLOWED_ORIGINS',
+    'http://localhost:5000,http://127.0.0.1:5000',
+)
 
-# Allow requests from Flutter Web
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5000",
-    "http://127.0.0.1:5000",
-]
+# Secure-by-default production toggles. Local HTTP development can disable
+# these explicitly in .env.
+SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT', not DEBUG)
+SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE', not DEBUG)
+CSRF_COOKIE_SECURE = env_bool('CSRF_COOKIE_SECURE', not DEBUG)
+SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '0' if DEBUG else '31536000'))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', not DEBUG)
+SECURE_HSTS_PRELOAD = env_bool('SECURE_HSTS_PRELOAD', not DEBUG)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+if env_bool('TRUST_X_FORWARDED_PROTO', False):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Email delivery for password-reset codes. Local development prints emails to
+# the console; production should configure SMTP.
+EMAIL_BACKEND = os.getenv(
+    'EMAIL_BACKEND',
+    'django.core.mail.backends.console.EmailBackend'
+    if DEBUG
+    else 'django.core.mail.backends.smtp.EmailBackend',
+)
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'localhost')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = env_bool('EMAIL_USE_TLS', True)
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'no-reply@smartspend.local')
 
 from datetime import timedelta
 

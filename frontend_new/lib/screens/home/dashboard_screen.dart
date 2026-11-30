@@ -8,7 +8,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/category_provider.dart';
-import '../../providers/reports_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../widgets/dashboard/dashboard_charts.dart';
@@ -341,11 +340,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     return const SizedBox.shrink();
                   }
 
-                  final totalIncome = transactionProvider.getTotalIncome();
-                  final totalExpense = transactionProvider.getTotalExpense();
+                  final currencyCode =
+                      settingsProvider.settings?.currency ?? 'USD';
+                  final currencyTransactions = transactionProvider.transactions
+                      .where((t) => t.currency == currencyCode);
+                  final totalIncome = currencyTransactions
+                      .where((t) => t.type == 'income')
+                      .fold(0.0, (sum, t) => sum + t.amount);
+                  final totalExpense = currencyTransactions
+                      .where((t) => t.type == 'expense')
+                      .fold(0.0, (sum, t) => sum + t.amount);
                   final difference = totalIncome - totalExpense;
 
-                  final currencyCode = settingsProvider.settings?.currency ?? 'USD';
                   final symbol = _getCurrencySymbol(currencyCode);
 
                   return Container(
@@ -375,6 +381,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              currencyCode,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurface.withOpacity(0.6),
                               ),
                             ),
                           ],
@@ -520,22 +534,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     return const SizedBox.shrink();
                   }
 
+                  final currencyCode =
+                      settingsProvider.settings?.currency ?? 'USD';
                   final Map<String, double> categorySpending = {};
                   for (final transaction
                       in transactionProvider.getExpenseTransactions()) {
+                    if (transaction.currency != currencyCode) continue;
                     final categoryName = transaction.category.name;
                     categorySpending[categoryName] =
                         (categorySpending[categoryName] ?? 0) +
                             transaction.amount;
                   }
 
-                  if (categorySpending.isEmpty &&
-                      transactionProvider.getTotalIncome() == 0) {
+                  final currencyTransactions = transactionProvider.transactions
+                      .where((t) => t.currency == currencyCode);
+                  final chartIncome = currencyTransactions
+                      .where((t) => t.type == 'income')
+                      .fold(0.0, (sum, t) => sum + t.amount);
+                  final chartExpense = currencyTransactions
+                      .where((t) => t.type == 'expense')
+                      .fold(0.0, (sum, t) => sum + t.amount);
+
+                  if (categorySpending.isEmpty && chartIncome == 0) {
                     return const SizedBox.shrink();
                   }
 
-                  final currencyCode =
-                      settingsProvider.settings?.currency ?? 'USD';
                   final symbol = _getCurrencySymbol(currencyCode);
                   final colors = categorySpending.keys
                       .map((name) => _getCategoryColor(name))
@@ -582,8 +605,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         const SizedBox(height: 12),
                         DashboardCharts(
-                          totalIncome: transactionProvider.getTotalIncome(),
-                          totalExpense: transactionProvider.getTotalExpense(),
+                          totalIncome: chartIncome,
+                          totalExpense: chartExpense,
                           categorySpending: categorySpending,
                           currencySymbol: symbol,
                           categoryColors: colors,
@@ -1062,7 +1085,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final transactionProvider =
     Provider.of<TransactionProvider>(context, listen: false);
     final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
-    final reportsProvider = Provider.of<ReportsProvider>(context, listen: false);
     final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
 
     await transactionProvider.fetchTransactions();
@@ -1070,7 +1092,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (categoryProvider.categories.isEmpty) {
       await categoryProvider.fetchCategories();
     }
-    await reportsProvider.fetchReportSummary();
 
     final settings = settingsProvider.settings;
     if (settings != null && settings.budgetAlerts && settings.monthlyBudget > 0) {

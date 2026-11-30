@@ -1,11 +1,22 @@
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
 from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+from expense_tracker.throttles import PasswordRateThrottle
+
 from .models import UserSetting
 from .serializers import UserSettingSerializer
-from drf_yasg.utils import swagger_auto_schema
-from drf_yasg import openapi
+
+
+def _blacklist_user_refresh_tokens(user):
+    for outstanding in OutstandingToken.objects.filter(user=user):
+        BlacklistedToken.objects.get_or_create(token=outstanding)
 
 @swagger_auto_schema(
     method='get',
@@ -83,6 +94,7 @@ def update_user_settings(request):
     }
 )
 @api_view(['POST'])
+@throttle_classes([PasswordRateThrottle])
 @permission_classes([IsAuthenticated])
 def change_password(request):
     current_password = request.data.get('current_password')
@@ -94,15 +106,28 @@ def change_password(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    # Verify current password
     if not request.user.check_password(current_password):
         return Response(
             {'error': 'Current password is incorrect'},
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    # Set new password
-    request.user.set_password(new_password)
-    request.user.save()
+    if current_password == new_password:
+        return Response(
+            {'error': 'New password must be different from the current password.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
-    return Response({'message': 'Password changed successfully'})
+    try:
+        validate_password(new_password, user=request.user)
+    except DjangoValidationError as exc:
+        return Response(
+            {'error': exc.messages},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    request.user.set_password(new_password)
+    request.user.save(update_fields=['password'])
+    _blacklist_user_refresh_tokens(request.user)
+
+    return Response({'message': 'Password changed successfully. Please sign in again.'})

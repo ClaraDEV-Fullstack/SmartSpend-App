@@ -1,30 +1,43 @@
 # ai/views.py
 
+import logging
 import time
 
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from expense_tracker.throttles import AIRateThrottle
 
 from .services import AIManager
 from .services.conversation_service import ConversationService
+
+logger = logging.getLogger(__name__)
 
 
 class AIAssistView(APIView):
     """AI Assistant endpoint with conversation persistence."""
     permission_classes = [IsAuthenticated]
+    throttle_classes = [AIRateThrottle]
 
     def post(self, request):
-        message = request.data.get('message', '').strip()
+        message = request.data.get('message', '')
         context = request.data.get('context', {})
 
-        if not message:
+        if not isinstance(message, str) or not message.strip():
             return Response(
                 {'error': 'Message is required'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        message = message.strip()[:2000]
+        if not isinstance(context, dict):
+            return Response(
+                {'error': 'Context must be an object.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
+        context = dict(context)
         context['user_name'] = request.user.first_name or request.user.username
         conversation_service = ConversationService()
         started_at = time.time()
@@ -51,16 +64,17 @@ class AIAssistView(APIView):
             )
 
             return Response(result)
-        except Exception as e:
+        except Exception as exc:
             elapsed_ms = int((time.time() - started_at) * 1000)
+            logger.exception('AI assistant request failed')
             conversation_service.log_usage(
                 user=request.user,
                 request_message=message,
-                result={'response': str(e)},
+                result={'response': 'error'},
                 service='error',
                 response_time_ms=elapsed_ms,
                 success=False,
-                error_message=str(e),
+                error_message=str(exc)[:1000],
             )
             return Response({
                 'response': 'Sorry, something went wrong. Please try again!',
@@ -73,7 +87,11 @@ class AIHistoryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        limit = int(request.query_params.get('limit', 50))
+        try:
+            limit = int(request.query_params.get('limit', 50))
+        except (TypeError, ValueError):
+            limit = 50
+        limit = max(1, min(limit, 200))
         messages = ConversationService().get_history(request.user, limit=limit)
         return Response([
             {

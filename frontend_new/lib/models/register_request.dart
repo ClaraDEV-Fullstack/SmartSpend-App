@@ -14,6 +14,8 @@ class RegisterRequest {
   final String lastName;
 
   final String password;
+
+  @JsonKey(name: 'password_confirm')
   final String password2;
 
   RegisterRequest({

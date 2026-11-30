@@ -1,7 +1,6 @@
 // lib/core/services/api_client.dart
 
 import 'dart:convert';
-import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/api_config.dart';
@@ -94,21 +93,17 @@ class ApiClient {
 
       // If 401 and not already refreshing, try to refresh token
       if (response.statusCode == 401 && !_isRefreshing) {
-        print('⚠️ Got 401, attempting token refresh...');
-
         final refreshed = await _refreshToken();
 
         if (refreshed) {
-          print('✅ Token refreshed, retrying request...');
           response = await requestFn();
         } else {
-          print('❌ Token refresh failed');
           throw Exception('Session expired. Please login again.');
         }
       }
 
       return response;
-    } on SocketException {
+    } on http.ClientException {
       throw Exception('No internet connection.');
     }
   }
@@ -141,7 +136,6 @@ class ApiClient {
     try {
       final refreshToken = await _secureStorage.read(key: 'refresh_token');
       if (refreshToken == null) {
-        print('❌ No refresh token available');
         return false;
       }
 
@@ -153,9 +147,7 @@ class ApiClient {
           'Accept': 'application/json',
         },
         body: jsonEncode({'refresh': refreshToken}),
-      );
-
-      print('🔄 Token refresh status: ${response.statusCode}');
+      ).timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -168,7 +160,6 @@ class ApiClient {
             await _secureStorage.write(key: 'refresh_token', value: data['refresh']);
           }
 
-          print('✅ New access token saved');
           return true;
         }
       }
@@ -176,8 +167,7 @@ class ApiClient {
       // Refresh failed - clear tokens
       await _secureStorage.deleteAll();
       return false;
-    } catch (e) {
-      print('❌ Token refresh error: $e');
+    } catch (_) {
       return false;
     } finally {
       _isRefreshing = false;

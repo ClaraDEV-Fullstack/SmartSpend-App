@@ -191,8 +191,6 @@ class AuthProvider with ChangeNotifier {
         throw Exception('Not authenticated. Please login again.');
       }
 
-      print('Got token for upload: ${token.substring(0, 20)}...'); // Debug
-
       // Upload image with token
       await _imageUploadService.uploadProfileImage(imageFile, token);
 

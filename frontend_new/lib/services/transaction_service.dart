@@ -65,14 +65,9 @@ class TransactionService {
       'currency': transaction.currency,
     };
 
-    print('=== CREATE TRANSACTION ===');
-    print('URL: $url');
-    print('Request Body: ${jsonEncode(requestBody)}');
 
     final response = await _apiClient.post(url, body: requestBody);  // ✅ Uses ApiClient
 
-    print('Status: ${response.statusCode}');
-    print('Response: ${response.body}');
 
     if (response.statusCode == 201) {
       return Transaction.fromJson(jsonDecode(response.body));
@@ -94,14 +89,9 @@ class TransactionService {
       'currency': transaction.currency,
     };
 
-    print('=== UPDATE TRANSACTION ===');
-    print('URL: $url');
-    print('Request Body: ${jsonEncode(requestBody)}');
 
     final response = await _apiClient.put(url, body: requestBody);  // ✅ Uses ApiClient
 
-    print('Status: ${response.statusCode}');
-    print('Response: ${response.body}');
 
     if (response.statusCode == 200) {
       return Transaction.fromJson(jsonDecode(response.body));
@@ -113,13 +103,9 @@ class TransactionService {
   Future<void> deleteTransaction(int transactionId) async {
     final url = '${ApiConfig.baseUrl}${ApiConfig.transactionDetail(transactionId)}';
 
-    print('=== DELETE TRANSACTION ===');
-    print('URL: $url');
 
     final response = await _apiClient.delete(url);  // ✅ Uses ApiClient
 
-    print('Status: ${response.statusCode}');
-    print('Response: ${response.body}');
 
     if (response.statusCode != 204 && response.statusCode != 200) {
       _handleErrorResponse(response, 'Failed to delete transaction');
@@ -164,9 +150,6 @@ class TransactionService {
   }
 
   dynamic _handleErrorResponse(http.Response response, String defaultMessage) {
-    print('=== ERROR RESPONSE ===');
-    print('Status: ${response.statusCode}');
-    print('Body: ${response.body}');
 
     try {
       final errorData = jsonDecode(response.body);

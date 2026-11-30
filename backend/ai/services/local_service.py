@@ -1,8 +1,7 @@
 # ai/services/local_service.py
 
 import re
-from datetime import datetime, timedelta
-from collections import defaultdict
+from datetime import date
 
 class LocalService:
     """Enhanced local processing for precise actions"""
@@ -37,9 +36,8 @@ class LocalService:
     # === CORE METHODS ===
 
     def _add_transaction(self, message: str, context: dict) -> dict:
-        """Logic to parse and structure a transaction add request"""
+        """Parse and structure a transaction add request for confirmation."""
         try:
-            # 1. Extract Amount
             amount_match = re.search(r'\d+(\.\d+)?', message)
             if not amount_match:
                 return {
@@ -48,30 +46,67 @@ class LocalService:
                 }
             amount = float(amount_match.group())
 
-            # 2. Extract Description (remove common words)
             stopwords = ['add', 'spent', 'paid', 'bought', 'on', 'for', 'the', 'a', 'an']
             words = message.split()
-            desc_words = [w for w in words if w.lower() not in stopwords and not re.match(r'\d+(\.\d+)?', w)]
+            desc_words = [
+                w for w in words
+                if w.lower() not in stopwords and not re.match(r'\d+(\.\d+)?', w)
+            ]
             description = " ".join(desc_words).title() if desc_words else "General Expense"
 
-            # 3. Determine Type
-            t_type = 'income' if any(w in message for w in ['income', 'salary', 'received']) else 'expense'
+            t_type = 'income' if any(
+                w in message for w in ['income', 'salary', 'received']
+            ) else 'expense'
 
-            # 4. Construct Response for UI to handle
             currency = context.get('currency', 'USD')
             emoji = "💰" if t_type == 'income' else "💸"
 
+            categories = context.get('categories', [])
+            category = next(
+                (
+                    item for item in categories
+                    if isinstance(item, dict) and item.get('type') == t_type
+                ),
+                None,
+            )
+
+            action_data = {
+                'amount': amount,
+                'description': description,
+                'type': t_type,
+                'currency': currency,
+                'date': date.today().isoformat(),
+            }
+            if category:
+                action_data['category_id'] = category.get('id')
+                action_data['category'] = category.get('name')
+
             return {
-                'response': f"{emoji} **Ready to Add**\n\n**Amount:** {currency} {amount}\n**Item:** {description}\n\nTap the button below to confirm.",
-                'type': 'suggestion',  # UI can use this to show a confirmation button
+                'response': (
+                    f"{emoji} **Ready to Add**\n\n"
+                    f"**Amount:** {currency} {amount:.2f}\n"
+                    f"**Item:** {description}\n\n"
+                    "Tap the button below to confirm."
+                ),
+                'type': 'action',
+                'action': {
+                    'type': 'add_transaction',
+                    'requires_confirmation': True,
+                    'description': f"Add {currency} {amount:.2f} for {description}",
+                    'data': action_data,
+                },
+                # Kept for backward compatibility with any older client builds.
                 'suggested_transaction': {
                     'amount': amount,
                     'description': description,
-                    'type': t_type
-                }
+                    'type': t_type,
+                },
             }
-        except Exception as e:
-            return {'response': f"Error parsing transaction: {str(e)}", 'type': 'error'}
+        except Exception as exc:
+            return {
+                'response': f"Error parsing transaction: {str(exc)}",
+                'type': 'error',
+            }
 
     def _get_recent_transactions(self, context: dict) -> dict:
         currency = context.get('currency', 'USD')

@@ -30,7 +30,12 @@ class HuggingFaceService:
         }
 
         try:
-            response = requests.post(self.api_url, headers=self.headers, json=payload)
+            response = requests.post(
+                self.api_url,
+                headers=self.headers,
+                json=payload,
+                timeout=(5, 30),
+            )
 
             if response.status_code == 200:
                 result = response.json()

@@ -424,7 +424,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
       validator: (value) {
         if (value == null || value.isEmpty) return 'Enter your email';
-        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+        if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value.trim())) {
           return 'Invalid email';
         }
         return null;
@@ -468,6 +468,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               contentPadding:
               const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             ),
+            validator: (value) =>
+                (value == null || value.trim().isEmpty) ? 'Required' : null,
           ),
         ),
         const SizedBox(width: 12),
@@ -485,6 +487,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               contentPadding:
               const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             ),
+            validator: (value) =>
+                (value == null || value.trim().isEmpty) ? 'Required' : null,
           ),
         ),
       ],

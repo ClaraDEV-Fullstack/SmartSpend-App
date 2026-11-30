@@ -1,19 +1,22 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 class AppConstants {
   // App Info
-  static const String appName = 'Smart Spend';
+  static const String appName = 'SmartSpend';
   static const String appVersion = '1.0.0';
 
   // --- API CONFIGURATION ---
 
-  // Use 10.0.2.2 for Android Emulator, 127.0.0.1 for Windows/Web
+  // This legacy helper is retained for compatibility. New code should use
+  // ApiConfig, which supports --dart-define=API_BASE_URL=...
   static String get baseUrl {
-    if (Platform.isAndroid) {
-      return 'http://10.0.2.2:8000/api';
-    } else {
+    if (kIsWeb) {
       return 'http://127.0.0.1:8000/api';
     }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:8000/api';
+    }
+    return 'http://127.0.0.1:8000/api';
   }
 
   // Endpoints

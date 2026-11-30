@@ -41,6 +41,7 @@ dependencies:
   flutter_local_notifications: ^19.5.0
   flutter_speed_dial: ^7.0.0
   share_plus: ^10.0.0
+  cross_file: ^0.3.5
   timezone: ^0.10.1
   path_provider: ^2.1.1
   permission_handler: ^12.0.1

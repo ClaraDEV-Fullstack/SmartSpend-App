@@ -283,6 +283,20 @@ class _LoginScreenState extends State<LoginScreen> {
 
                                 const SizedBox(height: 16),
 
+                                // Forgot password
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                    onPressed: () => Navigator.pushNamed(
+                                      context,
+                                      '/forgot-password',
+                                    ),
+                                    child: const Text('Forgot password?'),
+                                  ),
+                                ),
+
+                                const SizedBox(height: 8),
+
                                 // Register Link
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -395,7 +409,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       validator: (value) {
         if (value == null || value.isEmpty) return 'Enter your email';
-        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+        if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value.trim())) {
           return 'Invalid email format';
         }
         return null;

@@ -3,8 +3,14 @@
 import 'package:flutter/foundation.dart';
 
 class ApiConfig {
-  /// Dynamic base URL based on platform
+  /// Set with --dart-define=API_BASE_URL=https://api.example.com
+  static const String _configuredBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+  /// Dynamic base URL based on platform, overridable at build time.
   static String get baseUrl {
+    if (_configuredBaseUrl.isNotEmpty) {
+      return _configuredBaseUrl.replaceAll(RegExp(r'/$'), '');
+    }
     if (kIsWeb) {
       return 'http://localhost:8000';
     }
@@ -28,6 +34,8 @@ class ApiConfig {
   static const String profileImage = '$_apiPrefix/users/profile/image/';
   static const String tokenRefresh = '$_apiPrefix/users/token/refresh/';
   static const String passwordChange = '$_apiPrefix/settings/auth/password/change/';
+  static const String passwordResetRequest = '$_apiPrefix/users/password-reset/request/';
+  static const String passwordResetConfirm = '$_apiPrefix/users/password-reset/confirm/';
 
   // ===========================
   // 💰 TRANSACTION & CATEGORY

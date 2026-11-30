@@ -58,9 +58,6 @@ class ImageUploadService {
       // Use ApiConfig for the URL
       final uri = Uri.parse('${ApiConfig.baseUrl}/api/users/profile/image/');
 
-      print('Uploading image to: $uri'); // Debug log
-      print('Using token: ${token.substring(0, 20)}...'); // Debug log (partial token)
-
       var request = http.MultipartRequest('POST', uri);
       request.headers['Authorization'] = 'Bearer $token';
 
@@ -82,9 +79,6 @@ class ImageUploadService {
 
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
-
-      print('Upload response status: ${response.statusCode}'); // Debug log
-      print('Upload response body: ${response.body}'); // Debug log
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         try {
@@ -121,8 +115,6 @@ class ImageUploadService {
           'Content-Type': 'application/json',
         },
       );
-
-      print('Delete response status: ${response.statusCode}'); // Debug log
 
       if (response.statusCode != 200 && response.statusCode != 204) {
         String errorMessage = 'Failed to delete image';

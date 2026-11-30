@@ -399,10 +399,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Consumer2<TransactionProvider, SettingsProvider>(
       builder: (context, transactionProvider, settingsProvider, child) {
-        final totalTransactions = transactionProvider.transactions.length;
-        final totalIncome = transactionProvider.getTotalIncome();
-        final totalExpense = transactionProvider.getTotalExpense();
         final currency = settingsProvider.settings?.currency ?? 'USD';
+        final currencyTransactions = transactionProvider.transactions
+            .where((t) => t.currency == currency)
+            .toList();
+        final totalTransactions = currencyTransactions.length;
+        final totalIncome = currencyTransactions
+            .where((t) => t.type == 'income')
+            .fold(0.0, (sum, t) => sum + t.amount);
+        final totalExpense = currencyTransactions
+            .where((t) => t.type == 'expense')
+            .fold(0.0, (sum, t) => sum + t.amount);
         final symbol = _getCurrencySymbol(currency);
 
         return Container(
@@ -1274,7 +1281,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   ) async {
     final passwordController = TextEditingController();
     final confirmationController = TextEditingController();
-    final isGoogleUser = await authProvider.isSignedInWithGoogle();
+    final hasUsablePassword = authProvider.user?.hasUsablePassword ??
+        !(await authProvider.isSignedInWithGoogle());
 
     if (!context.mounted) return;
 
@@ -1292,7 +1300,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 'This action is permanent. All your transactions, categories, and settings will be deleted.',
               ),
               const SizedBox(height: 16),
-              if (isGoogleUser)
+              if (!hasUsablePassword)
                 TextField(
                   controller: confirmationController,
                   decoration: const InputDecoration(
@@ -1323,10 +1331,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Navigator.of(dialogContext).pop();
               try {
                 await authProvider.deleteAccount(
-                  password: isGoogleUser ? null : passwordController.text.trim(),
-                  confirmation: isGoogleUser
-                      ? confirmationController.text.trim()
+                  password: hasUsablePassword
+                      ? passwordController.text.trim()
                       : null,
+                  confirmation: hasUsablePassword
+                      ? null
+                      : confirmationController.text.trim(),
                 );
                 if (mounted) {
                   Navigator.of(context).pushReplacementNamed('/login');

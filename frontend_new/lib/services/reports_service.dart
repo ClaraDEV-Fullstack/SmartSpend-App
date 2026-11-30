@@ -14,29 +14,18 @@ class ReportsService {
     String? startDate,
     String? endDate,
     int? categoryId,
+    String? currency,
   }) async {
-    // Build URL with optional filters
-    String url = '${ApiConfig.baseUrl}/api/reports/summary/';
-    List<String> queryParams = [];
+    final uri = Uri.parse('${ApiConfig.baseUrl}/api/reports/summary/').replace(
+      queryParameters: {
+        if (startDate != null) 'start_date': startDate,
+        if (endDate != null) 'end_date': endDate,
+        if (categoryId != null) 'category_id': categoryId.toString(),
+        if (currency != null) 'currency': currency,
+      },
+    );
 
-    if (startDate != null) {
-      queryParams.add('start_date=$startDate');
-    }
-    if (endDate != null) {
-      queryParams.add('end_date=$endDate');
-    }
-    if (categoryId != null) {
-      queryParams.add('category_id=$categoryId');
-    }
-
-    if (queryParams.isNotEmpty) {
-      url += '?${queryParams.join('&')}';
-    }
-
-    final response = await _apiClient.get(url);  // ✅ Uses ApiClient
-
-    print('Report summary status: ${response.statusCode}');
-    print('Report summary body: ${response.body}');
+    final response = await _apiClient.get(uri.toString());
 
     if (response.statusCode == 200) {
       return jsonDecode(response.body);
