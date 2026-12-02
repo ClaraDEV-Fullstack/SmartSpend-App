@@ -25,9 +25,11 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from categories.models import Category
 from expense_tracker.throttles import AuthRateThrottle, UploadRateThrottle
 
-from .models import PasswordResetCode
+from .models import EmailVerificationCode, PasswordResetCode
 from .serializers import (
     DeleteAccountSerializer,
+    EmailVerificationConfirmSerializer,
+    EmailVerificationRequestSerializer,
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
@@ -83,6 +85,20 @@ def _unique_username(email):
     return candidate
 
 
+def _send_email_verification_code(user):
+    code = EmailVerificationCode.issue(user)
+    send_mail(
+        subject='Verify your SmartSpend email',
+        message=(
+            f'Your SmartSpend verification code is {code}. '
+            'It expires in 15 minutes. If you did not create this account, ignore this email.'
+        ),
+        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'no-reply@smartspend.local'),
+        recipient_list=[user.email],
+        fail_silently=True,
+    )
+
+
 @swagger_auto_schema(method='post', request_body=RegisterSerializer)
 @api_view(['POST'])
 @throttle_classes([AuthRateThrottle])
@@ -92,9 +108,11 @@ def register_user(request):
     if serializer.is_valid():
         user = serializer.save()
         create_default_categories(user)
+        _send_email_verification_code(user)
 
         return Response({
-            'message': 'User registered successfully',
+            'message': 'User registered successfully. Check your email for a verification code.',
+            'verification_required': True,
             'user': UserSerializer(user, context={'request': request}).data
         }, status=status.HTTP_201_CREATED)
 
@@ -169,11 +187,20 @@ def google_login(request):
                     first_name=display_name.split()[0] if display_name else '',
                     last_name=' '.join(display_name.split()[1:]) if display_name else '',
                     password=None,
+                    email_verified=True,
                 )
                 user.set_unusable_password()
                 user.save(update_fields=['password'])
                 create_default_categories(user)
                 created = True
+            elif not user.email_verified:
+                # Google has verified ownership of this address. Claim the
+                # unverified password account and invalidate its old password
+                # so a pre-registration attacker cannot retain access.
+                user.email_verified = True
+                user.set_unusable_password()
+                user.save(update_fields=['email_verified', 'password'])
+                _blacklist_user_tokens(user)
             elif user.has_usable_password():
                 return Response(
                     {
@@ -209,6 +236,52 @@ def google_login(request):
 def _blacklist_user_tokens(user):
     for outstanding in OutstandingToken.objects.filter(user=user):
         BlacklistedToken.objects.get_or_create(token=outstanding)
+
+
+@api_view(['POST'])
+@throttle_classes([AuthRateThrottle])
+@permission_classes([AllowAny])
+def email_verification_request(request):
+    serializer = EmailVerificationRequestSerializer(data=request.data)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    email = serializer.validated_data['email'].strip().lower()
+    user = User.objects.filter(
+        email__iexact=email,
+        is_active=True,
+        email_verified=False,
+    ).first()
+    if user:
+        _send_email_verification_code(user)
+
+    return Response(
+        {'detail': 'If the account needs verification, a code has been sent.'},
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(['POST'])
+@throttle_classes([AuthRateThrottle])
+@permission_classes([AllowAny])
+def email_verification_confirm(request):
+    serializer = EmailVerificationConfirmSerializer(data=request.data)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    user = serializer.validated_data['user']
+    verification_code = serializer.validated_data['verification_code']
+
+    with transaction.atomic():
+        user.email_verified = True
+        user.save(update_fields=['email_verified'])
+        verification_code.mark_used()
+
+    return Response(
+        {'message': 'Email verified successfully. You can now sign in.'},
+        status=status.HTTP_200_OK,
+    )
+
 
 
 @api_view(['POST'])

@@ -36,6 +36,8 @@ class ApiConfig {
   static const String passwordChange = '$_apiPrefix/settings/auth/password/change/';
   static const String passwordResetRequest = '$_apiPrefix/users/password-reset/request/';
   static const String passwordResetConfirm = '$_apiPrefix/users/password-reset/confirm/';
+  static const String emailVerificationRequest = '$_apiPrefix/users/email/verify/request/';
+  static const String emailVerificationConfirm = '$_apiPrefix/users/email/verify/confirm/';
 
   // ===========================
   // 💰 TRANSACTION & CATEGORY

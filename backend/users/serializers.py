@@ -25,10 +25,11 @@ class UserSerializer(serializers.ModelSerializer):
             'full_name',
             'date_joined',
             'is_active',
+            'email_verified',
             'profile_image_url',
             'has_usable_password',
         ]
-        read_only_fields = ['id', 'date_joined', 'is_active']
+        read_only_fields = ['id', 'date_joined', 'is_active', 'email_verified']
 
     def get_profile_image_url(self, obj):
         """Return the absolute URL for the profile image."""
@@ -76,6 +77,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             first_name=validated_data.get('first_name', '').strip(),
             last_name=validated_data.get('last_name', '').strip(),
             password=validated_data['password'],
+            email_verified=False,
         )
 
 
@@ -98,6 +100,10 @@ class LoginSerializer(serializers.Serializer):
                 raise serializers.ValidationError("Invalid email or password.")
             if not user.is_active:
                 raise serializers.ValidationError("User account is disabled.")
+            if not user.email_verified:
+                raise serializers.ValidationError({
+                    'email': 'Please verify your email address before signing in.'
+                })
             data['email'] = email
             data['user'] = user
         else:
@@ -166,4 +172,31 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 
         data['user'] = user
         data['reset_code'] = reset_code
+        return data
+
+
+class EmailVerificationRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class EmailVerificationConfirmSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    code = serializers.CharField(min_length=6, max_length=6)
+
+    def validate(self, data):
+        email = data['email'].strip().lower()
+        user = User.objects.filter(email__iexact=email).first()
+        verification_code = (
+            user.email_verification_codes.filter(used=False).order_by('-created_at').first()
+            if user
+            else None
+        )
+
+        if not user or not verification_code or not verification_code.verify(data['code'].strip()):
+            raise serializers.ValidationError(
+                {'code': 'Invalid or expired verification code.'}
+            )
+
+        data['user'] = user
+        data['verification_code'] = verification_code
         return data

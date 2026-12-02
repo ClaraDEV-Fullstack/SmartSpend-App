@@ -14,13 +14,17 @@ class AuthProvider with ChangeNotifier {
 
   User? _user;
   bool _isLoading = false;
+  bool _verificationRequired = false;
+  String? _pendingVerificationEmail;
   String? _error;
 
   AuthProvider(this._authService);
 
   User? get user => _user;
   bool get isLoading => _isLoading;
-  bool get isLoggedIn => _user != null;
+  bool get isLoggedIn => _user != null && !_verificationRequired;
+  bool get verificationRequired => _verificationRequired;
+  String? get pendingVerificationEmail => _pendingVerificationEmail;
   String? get error => _error;
 
   Future<String?> getToken() => _authService.getAccessToken();
@@ -97,6 +101,9 @@ class AuthProvider with ChangeNotifier {
     _setLoading(true);
     try {
       _user = await _authService.register(request);
+      _verificationRequired = !(_user?.emailVerified ?? true);
+      _pendingVerificationEmail =
+          _verificationRequired ? request.email.trim() : null;
     } catch (e) {
       _setError(e.toString());
     } finally {
@@ -104,11 +111,20 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
+  void completeEmailVerification() {
+    _user = null;
+    _verificationRequired = false;
+    _pendingVerificationEmail = null;
+    notifyListeners();
+  }
+
   Future<void> login(LoginRequest request) async {
     _setLoading(true);
     try {
       await _authService.login(request);
       _user = await _authService.getUserProfile();
+      _verificationRequired = false;
+      _pendingVerificationEmail = null;
     } catch (e) {
       _setError(e.toString());
     } finally {
@@ -145,6 +161,8 @@ class AuthProvider with ChangeNotifier {
     try {
       await _authService.logout();
       _user = null;
+      _verificationRequired = false;
+      _pendingVerificationEmail = null;
     } catch (e) {
       _setError(e.toString());
     } finally {
@@ -163,6 +181,8 @@ class AuthProvider with ChangeNotifier {
 
     try {
       _user = await _authService.signInWithGoogle();
+      _verificationRequired = false;
+      _pendingVerificationEmail = null;
     } catch (e) {
       _setError(e.toString());
     } finally {

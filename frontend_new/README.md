@@ -4,7 +4,7 @@ Cross-platform personal finance app built with **Flutter** and **Django REST Fra
 
 ## Features
 
-- Email/password auth + Google Sign-In (server-side token verification)
+- Email/password auth with expiring email verification codes + Google Sign-In (server-side token verification)
 - Password reset via expiring one-time email codes
 - Session restore, biometric unlock, secure logout with JWT blacklist
 - Account deletion (password or `DELETE` confirmation for OAuth users)

@@ -10,6 +10,8 @@ void main() {
       expect(ApiConfig.tokenRefresh, '/api/users/token/refresh/');
       expect(ApiConfig.passwordResetRequest, '/api/users/password-reset/request/');
       expect(ApiConfig.passwordResetConfirm, '/api/users/password-reset/confirm/');
+      expect(ApiConfig.emailVerificationRequest, '/api/users/email/verify/request/');
+      expect(ApiConfig.emailVerificationConfirm, '/api/users/email/verify/confirm/');
     });
 
     test('ai endpoints are defined', () {

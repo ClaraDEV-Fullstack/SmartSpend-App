@@ -17,6 +17,9 @@ class User(AbstractUser):
     last_name = models.CharField(max_length=150)
     date_joined = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
+    # Existing accounts and accounts created directly in admin/tests are
+    # treated as verified. New self-service registrations set this to False.
+    email_verified = models.BooleanField(default=True)
 
     # ✅ Profile image field
     profile_image = models.ImageField(
@@ -58,6 +61,56 @@ class PasswordResetCode(models.Model):
 
     def __str__(self):
         return f"Password reset for {self.user.email}"
+
+    @classmethod
+    def issue(cls, user):
+        cls.objects.filter(user=user, used=False).update(used=True)
+        code = f'{secrets.randbelow(1_000_000):06d}'
+        cls.objects.create(
+            user=user,
+            code_hash=make_password(code),
+            expires_at=timezone.now() + timedelta(minutes=15),
+        )
+        return code
+
+    def verify(self, code):
+        if self.used or self.expires_at <= timezone.now():
+            return False
+        if self.attempts >= 5:
+            return False
+        if not check_code_hash(str(code), self.code_hash):
+            self.attempts += 1
+            self.save(update_fields=['attempts'])
+            return False
+        return True
+
+    def mark_used(self):
+        self.used = True
+        self.save(update_fields=['used'])
+
+
+class EmailVerificationCode(models.Model):
+    """Short-lived, single-use email code proving address ownership."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='email_verification_codes',
+    )
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    used = models.BooleanField(default=False)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'created_at'], name='email_verify_user_created_idx'),
+        ]
+
+    def __str__(self):
+        return f"Email verification for {self.user.email}"
 
     @classmethod
     def issue(cls, user):

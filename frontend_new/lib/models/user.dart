@@ -15,6 +15,7 @@ class User {
   final DateTime? dateJoined;
   final String? profileImageUrl;  // ✅ This field
   final bool hasUsablePassword;
+  final bool emailVerified;
 
   User({
     required this.id,
@@ -26,6 +27,7 @@ class User {
     this.dateJoined,
     this.profileImageUrl,
     this.hasUsablePassword = true,
+    this.emailVerified = true,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => _$UserFromJson(json);

@@ -7,6 +7,8 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from .views import (
     ProfileImageView,
     delete_account,
+    email_verification_confirm,
+    email_verification_request,
     google_login,
     login_user,
     logout_user,
@@ -20,6 +22,8 @@ urlpatterns = [
     path('register/', register_user, name='register'),
     path('login/', login_user, name='login'),
     path('logout/', logout_user, name='logout'),
+    path('email/verify/request/', email_verification_request, name='email-verification-request'),
+    path('email/verify/confirm/', email_verification_confirm, name='email-verification-confirm'),
     path('password-reset/request/', password_reset_request, name='password-reset-request'),
     path('password-reset/confirm/', password_reset_confirm, name='password-reset-confirm'),
     path('me/', user_profile, name='user-profile'),

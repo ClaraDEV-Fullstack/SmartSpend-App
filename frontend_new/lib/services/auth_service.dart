@@ -63,12 +63,11 @@ class AuthService {
       ).timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 201) {
-        final loginReq = LoginRequest(
-          email: request.email,
-          password: request.password,
-        );
-        await login(loginReq);
-        return await getUserProfile();
+        final data = jsonDecode(response.body);
+        if (data is Map<String, dynamic> && data['user'] is Map<String, dynamic>) {
+          return User.fromJson(data['user'] as Map<String, dynamic>);
+        }
+        throw Exception('Invalid registration response format.');
       } else {
         return _handleErrorResponse(response, 'Failed to register');
       }
@@ -330,6 +329,42 @@ class AuthService {
 
     if (response.statusCode != 200) {
       _handleErrorResponse(response, 'Could not reset the password');
+    }
+  }
+
+  Future<void> requestEmailVerification(String email) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}${ApiConfig.emailVerificationRequest}'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({'email': email.trim()}),
+    ).timeout(const Duration(seconds: 30));
+
+    if (response.statusCode != 200) {
+      _handleErrorResponse(response, 'Could not send a verification code');
+    }
+  }
+
+  Future<void> confirmEmailVerification({
+    required String email,
+    required String code,
+  }) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}${ApiConfig.emailVerificationConfirm}'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({
+        'email': email.trim(),
+        'code': code.trim(),
+      }),
+    ).timeout(const Duration(seconds: 30));
+
+    if (response.statusCode != 200) {
+      _handleErrorResponse(response, 'Could not verify the email');
     }
   }
 

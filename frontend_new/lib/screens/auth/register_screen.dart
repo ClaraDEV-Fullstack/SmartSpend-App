@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/register_request.dart';
 import '../../providers/auth_provider.dart';
 import '../../theme/app_theme.dart';
+import 'email_verification_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -239,7 +240,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                     .trim(),
                                               ),
                                             );
-                                            if (provider.isLoggedIn &&
+                                            if (provider.verificationRequired &&
+                                                mounted) {
+                                              final email = provider
+                                                      .pendingVerificationEmail ??
+                                                  _emailController.text.trim();
+                                              Navigator.of(context)
+                                                  .pushReplacement(
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      EmailVerificationScreen(
+                                                    email: email,
+                                                  ),
+                                                ),
+                                              );
+                                            } else if (provider.isLoggedIn &&
                                                 mounted) {
                                               Navigator
                                                   .pushReplacementNamed(
