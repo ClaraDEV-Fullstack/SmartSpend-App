@@ -101,6 +101,19 @@ SWAGGER_SETTINGS = {
 
 
 # Update REST_FRAMEWORK
+THROTTLE_RATES = {
+    'anon': os.getenv('THROTTLE_ANON', '60/min'),
+    'user': os.getenv('THROTTLE_USER', '2000/hour'),
+    'auth': os.getenv('THROTTLE_AUTH', '30/min'),
+    'password': os.getenv('THROTTLE_PASSWORD', '10/min'),
+    'ai': os.getenv('THROTTLE_AI', '60/hour'),
+    'upload': os.getenv('THROTTLE_UPLOAD', '30/hour'),
+}
+if 'test' in sys.argv:
+    # Cache-backed throttles persist across test cases; keep production rates
+    # intact while preventing unrelated tests from exhausting auth quotas.
+    THROTTLE_RATES = {key: '10000/min' for key in THROTTLE_RATES}
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
@@ -112,14 +125,7 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.AnonRateThrottle',
         'rest_framework.throttling.UserRateThrottle',
     ),
-    'DEFAULT_THROTTLE_RATES': {
-        'anon': os.getenv('THROTTLE_ANON', '60/min'),
-        'user': os.getenv('THROTTLE_USER', '2000/hour'),
-        'auth': os.getenv('THROTTLE_AUTH', '30/min'),
-        'password': os.getenv('THROTTLE_PASSWORD', '10/min'),
-        'ai': os.getenv('THROTTLE_AI', '60/hour'),
-        'upload': os.getenv('THROTTLE_UPLOAD', '30/hour'),
-    },
+    'DEFAULT_THROTTLE_RATES': THROTTLE_RATES,
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 10,
     'DEFAULT_VERSIONING_CLASS': 'rest_framework.versioning.NamespaceVersioning',
