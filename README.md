@@ -11,7 +11,7 @@ Modern cross-platform personal finance app (Mobile & Web) for tracking expenses,
 ## Features
 
 - Cross-platform: Android, iOS, Web, Windows
-- Secure auth: email/password, Google Sign-In, biometric unlock, password reset
+- Secure auth: email/password with email verification, Google Sign-In, biometric unlock, password reset
 - Offline-first: transaction & category sync queues
 - Dashboard charts, budget alerts, CSV/PDF export
 - Recurring transactions + AI assistant with confirmable actions
@@ -77,6 +77,21 @@ flutter build web --dart-define=API_BASE_URL=https://api.example.com
 Android development can reach `http://10.0.2.2:8000`; the checked-in network security config only permits cleartext for localhost/emulator hosts. Use HTTPS for all deployed hosts.
 
 Full setup details (Google OAuth, env vars, tests): see **[frontend_new/README.md](frontend_new/README.md)**.
+
+## Mobile release configuration
+
+The application ID / bundle identifier is `com.smartspend.app`.
+If you change it, update the Google OAuth Android/iOS client registrations and the iOS reversed-client-ID URL scheme.
+
+Android release signing is configured through `frontend_new/android/key.properties`:
+
+```bash
+cp frontend_new/android/key.properties.example frontend_new/android/key.properties
+# Fill in the keystore path, alias, and passwords; never commit this file.
+flutter build appbundle --release --dart-define=API_BASE_URL=https://api.example.com
+```
+
+Without `key.properties`, local release builds fall back to debug signing and are **not suitable for store distribution**. iOS release builds still require selecting the production development team and provisioning profile in Xcode.
 
 ## Recurring transactions
 

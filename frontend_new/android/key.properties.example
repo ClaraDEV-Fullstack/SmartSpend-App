@@ -1,0 +1,6 @@
+# Copy to android/key.properties and fill in from your secure release keystore.
+# Never commit the real key.properties or keystore files.
+storePassword=REPLACE_WITH_STORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=smartspend-release
+storeFile=../keystores/smartspend-release.jks

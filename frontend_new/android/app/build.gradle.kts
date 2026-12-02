@@ -1,13 +1,22 @@
 // android/app/build.gradle.kts
 
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+
 android {
-    namespace = "com.example.frontend_new"
+    namespace = "com.smartspend.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "27.0.12077973"
 
@@ -22,22 +31,49 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.smartspend"
-        minSdk = flutter.minSdkVersion  // ✅ FIXED: Only one line, correct syntax
+        applicationId = "com.smartspend.app"
+        minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                // Local release builds fall back to debug signing. Store builds
+                // must provide android/key.properties from key.properties.example.
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
 
 flutter {
     source = "../.."
+}
+
+tasks.configureEach {
+    if (name.contains("Release") && !keystorePropertiesFile.exists()) {
+        doFirst {
+            throw org.gradle.api.GradleException(
+                "Release signing is not configured. Copy android/key.properties.example to android/key.properties and provide a real keystore."
+            )
+        }
+    }
 }
 
 dependencies {

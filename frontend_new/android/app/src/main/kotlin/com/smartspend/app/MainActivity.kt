@@ -1,4 +1,4 @@
-package com.example.frontend_new
+package com.smartspend.app
 
 import io.flutter.embedding.android.FlutterActivity
 
