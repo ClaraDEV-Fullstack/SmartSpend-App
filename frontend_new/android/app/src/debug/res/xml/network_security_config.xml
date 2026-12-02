@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Debug builds only: allow HTTP to the developer machine so a physical
+         phone can reach the local Django server. Release builds keep the
+         HTTPS-only policy in src/main/res/xml/network_security_config.xml. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
