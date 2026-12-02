@@ -10,7 +10,6 @@ import '../../providers/auth_provider.dart';
 import '../../widgets/ai/ai_chat_bubble.dart';
 import '../../widgets/ai/ai_action_card.dart';
 import '../../widgets/ai/ai_input_field.dart';
-import '../../models/ai_message.dart';
 
 class AiAssistantScreen extends StatefulWidget {
   const AiAssistantScreen({super.key});

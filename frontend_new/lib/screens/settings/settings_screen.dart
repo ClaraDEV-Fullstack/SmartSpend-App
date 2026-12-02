@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../services/theme_service.dart';
 import '../../services/notification_service.dart';

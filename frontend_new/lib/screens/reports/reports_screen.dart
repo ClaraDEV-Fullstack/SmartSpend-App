@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../providers/reports_provider.dart';
-import '../../providers/transaction_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/empty_states/empty_states.dart';
@@ -21,7 +20,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
   DateTime? _startDate;
   DateTime? _endDate;
   int? _selectedCategoryId;
-  bool _isLoading = false;
 
   @override
   void initState() {
@@ -33,9 +31,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Financial Reports'),
@@ -222,7 +217,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _buildCategoryFilter() {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Consumer<CategoryProvider>(
       builder: (context, categoryProvider, child) {
@@ -613,7 +607,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _buildIncomeExpenseVisualization() {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Consumer<ReportsProvider>(
       builder: (context, reportsProvider, child) {
@@ -778,7 +771,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _buildCategoryBreakdown() {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Consumer<ReportsProvider>(
       builder: (context, reportsProvider, child) {
@@ -1044,10 +1036,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Future<void> _loadReportData() async {
-    setState(() {
-      _isLoading = true;
-    });
-
     try {
       final reportsProvider = Provider.of<ReportsProvider>(context, listen: false);
       final currency =
@@ -1067,12 +1055,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
       );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
     }
   }
 }

@@ -9,7 +9,6 @@ import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../models/user.dart';
-import '../../services/image_upload_service.dart';
 import '../../theme/app_theme.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -21,7 +20,6 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _isRefreshing = false;
-  final ImageUploadService _imageUploadService = ImageUploadService();
 
   @override
   void initState() {
@@ -45,9 +43,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Profile'),
@@ -318,9 +313,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
           // Name
           Text(
-            user.fullName?.isNotEmpty == true
-                ? user.fullName!
-                : user.username,
+            user.fullName.isNotEmpty ? user.fullName : user.username,
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,

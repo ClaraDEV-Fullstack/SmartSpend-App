@@ -414,7 +414,8 @@ class AuthService {
     String? accessToken = await getAccessToken();
     if (accessToken == null) {
       // An access token may have been removed while the refresh token remains.
-      return getRefreshToken() == null ? null : refreshAccessToken();
+      final refreshToken = await getRefreshToken();
+      return refreshToken == null ? null : refreshAccessToken();
     }
 
     try {

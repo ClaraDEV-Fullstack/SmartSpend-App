@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../providers/transaction_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../models/transaction.dart';
@@ -14,9 +13,6 @@ import '../../widgets/export/export_feedback_dialog.dart';
 import 'transaction_form_screen.dart';
 import '../../search/transaction_search_delegate.dart';
 import '../../theme/app_theme.dart';
-
-// Conditional import for web-specific export
-import '../../services/export_service_web.dart' if (dart.library.io) '../../services/export_service.dart';
 
 class TransactionsScreen extends StatefulWidget {
   const TransactionsScreen({super.key});
@@ -427,7 +423,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -702,7 +697,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     required TransactionProvider transactionProvider,
     required bool isIncome,
   }) {
-    final theme = Theme.of(context);
     final color = isIncome ? Colors.green : Colors.red;
 
     return Container(

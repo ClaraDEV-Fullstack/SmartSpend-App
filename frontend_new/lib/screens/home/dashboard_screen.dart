@@ -130,7 +130,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: ClipOval(
                     child: hasProfileImage
                         ? CachedNetworkImage(
-                      imageUrl: user!.profileImageUrl!,
+                      imageUrl: user.profileImageUrl!,
                       width: 32,
                       height: 32,
                       fit: BoxFit.cover,
@@ -940,9 +940,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildHeroSection() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Consumer<AuthProvider>(
       builder: (context, authProvider, child) {
         return Container(

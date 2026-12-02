@@ -1,9 +1,71 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
-class AppLocalizations {
-  final Locale locale;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
 
-  AppLocalizations(this.locale);
+import 'app_localizations_en.dart';
+import 'app_localizations_fr.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
 
   static AppLocalizations? of(BuildContext context) {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
@@ -12,135 +74,251 @@ class AppLocalizations {
   static const LocalizationsDelegate<AppLocalizations> delegate =
       _AppLocalizationsDelegate();
 
-  static const supportedLocales = [
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
     Locale('fr'),
   ];
 
-  static const _en = {
-    'appTitle': 'SmartSpend',
-    'appTagline': 'Manage your finances with ease',
-    'welcomeBack': 'Welcome Back!',
-    'signInToContinue': 'Sign in to continue',
-    'email': 'Email',
-    'password': 'Password',
-    'login': 'Login',
-    'register': 'Register',
-    'dontHaveAccount': "Don't have an account?",
-    'continueWithGoogle': 'Continue with Google',
-    'yourBalance': 'Your Balance',
-    'financialSummary': 'Financial Summary',
-    'income': 'Income',
-    'expense': 'Expense',
-    'net': 'Net',
-    'topSpendingCategories': 'Top Spending Categories',
-    'spendingBreakdown': 'Spending Breakdown',
-    'incomeVsExpense': 'Income vs Expense',
-    'recentTransactions': 'Recent Transactions',
-    'quickAccess': 'Quick Access',
-    'transactions': 'Transactions',
-    'recurring': 'Recurring',
-    'categories': 'Categories',
-    'reports': 'Reports',
-    'settings': 'Settings',
-    'aiAssistant': 'AI Assistant',
-    'language': 'Language',
-    'languageSystem': 'System default',
-    'languageEnglish': 'English',
-    'languageFrench': 'French',
-    'offlineMode': 'Offline mode',
-    'retry': 'Retry',
-    'cancel': 'Cancel',
-    'save': 'Save',
-    'delete': 'Delete',
-    'refresh': 'Refresh',
-    'unlockWithBiometric': 'Unlock with {biometricType}',
-  };
+  /// No description provided for @appTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SmartSpend'**
+  String get appTitle;
 
-  static const _fr = {
-    'appTitle': 'SmartSpend',
-    'appTagline': 'Gérez vos finances en toute simplicité',
-    'welcomeBack': 'Bon retour !',
-    'signInToContinue': 'Connectez-vous pour continuer',
-    'email': 'E-mail',
-    'password': 'Mot de passe',
-    'login': 'Connexion',
-    'register': 'Inscription',
-    'dontHaveAccount': 'Pas encore de compte ?',
-    'continueWithGoogle': 'Continuer avec Google',
-    'yourBalance': 'Votre solde',
-    'financialSummary': 'Résumé financier',
-    'income': 'Revenus',
-    'expense': 'Dépenses',
-    'net': 'Net',
-    'topSpendingCategories': 'Top catégories de dépenses',
-    'spendingBreakdown': 'Répartition des dépenses',
-    'incomeVsExpense': 'Revenus vs dépenses',
-    'recentTransactions': 'Transactions récentes',
-    'quickAccess': 'Accès rapide',
-    'transactions': 'Transactions',
-    'recurring': 'Récurrentes',
-    'categories': 'Catégories',
-    'reports': 'Rapports',
-    'settings': 'Paramètres',
-    'aiAssistant': 'Assistant IA',
-    'language': 'Langue',
-    'languageSystem': 'Langue du système',
-    'languageEnglish': 'Anglais',
-    'languageFrench': 'Français',
-    'offlineMode': 'Mode hors ligne',
-    'retry': 'Réessayer',
-    'cancel': 'Annuler',
-    'save': 'Enregistrer',
-    'delete': 'Supprimer',
-    'refresh': 'Actualiser',
-    'unlockWithBiometric': 'Déverrouiller avec {biometricType}',
-  };
+  /// No description provided for @appTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage your finances with ease'**
+  String get appTagline;
 
-  Map<String, String> get _strings =>
-      locale.languageCode == 'fr' ? _fr : _en;
+  /// No description provided for @welcomeBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome Back!'**
+  String get welcomeBack;
 
-  String _t(String key) => _strings[key] ?? _en[key] ?? key;
+  /// No description provided for @signInToContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to continue'**
+  String get signInToContinue;
 
-  String appTitle => _t('appTitle');
-  String appTagline => _t('appTagline');
-  String welcomeBack => _t('welcomeBack');
-  String signInToContinue => _t('signInToContinue');
-  String email => _t('email');
-  String password => _t('password');
-  String login => _t('login');
-  String register => _t('register');
-  String dontHaveAccount => _t('dontHaveAccount');
-  String continueWithGoogle => _t('continueWithGoogle');
-  String yourBalance => _t('yourBalance');
-  String financialSummary => _t('financialSummary');
-  String income => _t('income');
-  String expense => _t('expense');
-  String net => _t('net');
-  String topSpendingCategories => _t('topSpendingCategories');
-  String spendingBreakdown => _t('spendingBreakdown');
-  String incomeVsExpense => _t('incomeVsExpense');
-  String recentTransactions => _t('recentTransactions');
-  String quickAccess => _t('quickAccess');
-  String transactions => _t('transactions');
-  String recurring => _t('recurring');
-  String categories => _t('categories');
-  String reports => _t('reports');
-  String settings => _t('settings');
-  String aiAssistant => _t('aiAssistant');
-  String language => _t('language');
-  String languageSystem => _t('languageSystem');
-  String languageEnglish => _t('languageEnglish');
-  String languageFrench => _t('languageFrench');
-  String offlineMode => _t('offlineMode');
-  String retry => _t('retry');
-  String cancel => _t('cancel');
-  String save => _t('save');
-  String delete => _t('delete');
-  String refresh => _t('refresh');
+  /// No description provided for @email.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get email;
 
-  String unlockWithBiometric(String biometricType) =>
-      _t('unlockWithBiometric').replaceAll('{biometricType}', biometricType);
+  /// No description provided for @password.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get password;
+
+  /// No description provided for @login.
+  ///
+  /// In en, this message translates to:
+  /// **'Login'**
+  String get login;
+
+  /// No description provided for @register.
+  ///
+  /// In en, this message translates to:
+  /// **'Register'**
+  String get register;
+
+  /// No description provided for @dontHaveAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t have an account?'**
+  String get dontHaveAccount;
+
+  /// No description provided for @continueWithGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get continueWithGoogle;
+
+  /// No description provided for @unlockWithBiometric.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with {biometricType}'**
+  String unlockWithBiometric(String biometricType);
+
+  /// No description provided for @yourBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Balance'**
+  String get yourBalance;
+
+  /// No description provided for @financialSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Financial Summary'**
+  String get financialSummary;
+
+  /// No description provided for @income.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get income;
+
+  /// No description provided for @expense.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense'**
+  String get expense;
+
+  /// No description provided for @net.
+  ///
+  /// In en, this message translates to:
+  /// **'Net'**
+  String get net;
+
+  /// No description provided for @topSpendingCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Top Spending Categories'**
+  String get topSpendingCategories;
+
+  /// No description provided for @spendingBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending Breakdown'**
+  String get spendingBreakdown;
+
+  /// No description provided for @incomeVsExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Income vs Expense'**
+  String get incomeVsExpense;
+
+  /// No description provided for @recentTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Transactions'**
+  String get recentTransactions;
+
+  /// No description provided for @quickAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Access'**
+  String get quickAccess;
+
+  /// No description provided for @transactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions'**
+  String get transactions;
+
+  /// No description provided for @recurring.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring'**
+  String get recurring;
+
+  /// No description provided for @categories.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get categories;
+
+  /// No description provided for @reports.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports'**
+  String get reports;
+
+  /// No description provided for @settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// No description provided for @aiAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Assistant'**
+  String get aiAssistant;
+
+  /// No description provided for @language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
+
+  /// No description provided for @languageSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get languageSystem;
+
+  /// No description provided for @languageEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get languageEnglish;
+
+  /// No description provided for @languageFrench.
+  ///
+  /// In en, this message translates to:
+  /// **'French'**
+  String get languageFrench;
+
+  /// No description provided for @offlineMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline mode'**
+  String get offlineMode;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get refresh;
 }
 
 class _AppLocalizationsDelegate
@@ -148,14 +326,31 @@ class _AppLocalizationsDelegate
   const _AppLocalizationsDelegate();
 
   @override
-  bool isSupported(Locale locale) =>
-      ['en', 'fr'].contains(locale.languageCode);
-
-  @override
-  Future<AppLocalizations> load(Locale locale) async {
-    return AppLocalizations(locale);
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
   }
 
   @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'fr'].contains(locale.languageCode);
+
+  @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return AppLocalizationsEn();
+    case 'fr':
+      return AppLocalizationsFr();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }

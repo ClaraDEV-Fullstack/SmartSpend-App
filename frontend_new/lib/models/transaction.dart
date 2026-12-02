@@ -1,7 +1,6 @@
 // lib/models/transaction.dart
 
 import 'package:json_annotation/json_annotation.dart';
-import 'package:intl/intl.dart';
 import 'category.dart';
 
 part 'transaction.g.dart';

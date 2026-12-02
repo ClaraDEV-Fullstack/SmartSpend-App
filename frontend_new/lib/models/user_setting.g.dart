@@ -6,6 +6,7 @@ part of 'user_setting.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
+// ignore: unused_element
 UserSetting _$UserSettingFromJson(Map<String, dynamic> json) => UserSetting(
       currency: json['currency'] as String,
       theme: json['theme'] as String,

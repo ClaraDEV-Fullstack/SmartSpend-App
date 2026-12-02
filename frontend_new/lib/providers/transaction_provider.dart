@@ -206,7 +206,7 @@ class TransactionProvider with ChangeNotifier {
   }) async {
     if (monthlyBudget <= 0 || _notificationService == null) return;
 
-    await _notificationService!.showBudgetAlert(
+    await _notificationService.showBudgetAlert(
       currentSpending: getMonthlyExpenses(currency: currency),
       budget: monthlyBudget,
       currency: currency,

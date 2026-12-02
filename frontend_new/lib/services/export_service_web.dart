@@ -1,12 +1,8 @@
 // lib/services/export_service_web.dart
 
-import 'dart:convert';
 import 'dart:typed_data';
 // ignore: avoid_web_libraries_in_flutter
 import 'dart:html' as html;
-
-import '../models/transaction.dart';
-import '../models/category.dart';
 
 /// Platform-specific export function for conditional imports
 Future<String> exportFile(Uint8List bytes, String fileName, String mimeType) async {

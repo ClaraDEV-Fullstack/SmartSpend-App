@@ -163,7 +163,7 @@ class AiActionCard extends StatelessWidget {
           ),
           _buildDetailRow(
             'Description',
-            action.description ?? 'N/A',
+            action.description,
           ),
           _buildDetailRow(
             'Date',
