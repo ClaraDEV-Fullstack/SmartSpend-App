@@ -26,6 +26,13 @@ class TransactionsScreen extends StatefulWidget {
 }
 
 class _TransactionsScreenState extends State<TransactionsScreen> {
+  String? _filterType;
+  int? _filterCategoryId;
+  String _sortMode = 'date_desc';
+
+  bool get _hasActiveFilters =>
+      _filterType != null || _filterCategoryId != null || _sortMode != 'date_desc';
+
   @override
   void initState() {
     super.initState();
@@ -243,6 +250,180 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     }
   }
 
+  List<Transaction> _applyFilters(List<Transaction> transactions) {
+    final filtered = transactions.where((transaction) {
+      if (_filterType != null && transaction.type != _filterType) return false;
+      if (_filterCategoryId != null &&
+          transaction.category.id != _filterCategoryId) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    switch (_sortMode) {
+      case 'date_asc':
+        filtered.sort((a, b) => a.date.compareTo(b.date));
+        break;
+      case 'amount_desc':
+        filtered.sort((a, b) => b.amount.compareTo(a.amount));
+        break;
+      case 'amount_asc':
+        filtered.sort((a, b) => a.amount.compareTo(b.amount));
+        break;
+      default:
+        filtered.sort((a, b) => b.date.compareTo(a.date));
+        break;
+    }
+    return filtered;
+  }
+
+  void _showFilterSheet() {
+    final categoryProvider =
+        Provider.of<CategoryProvider>(context, listen: false);
+    final categories = categoryProvider.categories;
+
+    var selectedType = _filterType ?? 'all';
+    var selectedCategoryId = _filterCategoryId ?? 0;
+    var selectedSort = _sortMode;
+
+    if (selectedCategoryId != 0 &&
+        !categories.any((category) => category.id == selectedCategoryId)) {
+      selectedCategoryId = 0;
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Filter & Sort',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          setSheetState(() {
+                            selectedType = 'all';
+                            selectedCategoryId = 0;
+                            selectedSort = 'date_desc';
+                          });
+                        },
+                        child: const Text('Reset'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: selectedType,
+                    decoration: const InputDecoration(
+                      labelText: 'Type',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'all', child: Text('All types')),
+                      DropdownMenuItem(value: 'income', child: Text('Income')),
+                      DropdownMenuItem(value: 'expense', child: Text('Expense')),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setSheetState(() => selectedType = value);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    value: selectedCategoryId,
+                    decoration: const InputDecoration(
+                      labelText: 'Category',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      const DropdownMenuItem(value: 0, child: Text('All categories')),
+                      ...categories.map(
+                        (category) => DropdownMenuItem(
+                          value: category.id,
+                          child: Text(
+                            '${category.name} (${category.type})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setSheetState(() => selectedCategoryId = value);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: selectedSort,
+                    decoration: const InputDecoration(
+                      labelText: 'Sort by',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'date_desc',
+                        child: Text('Newest first'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'date_asc',
+                        child: Text('Oldest first'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'amount_desc',
+                        child: Text('Highest amount'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'amount_asc',
+                        child: Text('Lowest amount'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setSheetState(() => selectedSort = value);
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        _filterType =
+                            selectedType == 'all' ? null : selectedType;
+                        _filterCategoryId = selectedCategoryId == 0
+                            ? null
+                            : selectedCategoryId;
+                        _sortMode = selectedSort;
+                      });
+                      Navigator.pop(sheetContext);
+                    },
+                    child: const Text('Apply filters'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -273,6 +454,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 tooltip: 'Search Transactions',
               );
             },
+          ),
+
+          // Filter button
+          IconButton(
+            icon: Icon(
+              _hasActiveFilters ? Icons.filter_alt : Icons.filter_alt_outlined,
+            ),
+            onPressed: _showFilterSheet,
+            tooltip: 'Filter & Sort Transactions',
           ),
 
           // Add transaction button
@@ -349,6 +539,41 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             },
           ),
 
+          if (_hasActiveFilters)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.filter_alt,
+                    size: 16,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Filters active',
+                      style: TextStyle(
+                        color: theme.colorScheme.primary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _filterType = null;
+                        _filterCategoryId = null;
+                        _sortMode = 'date_desc';
+                      });
+                    },
+                    child: const Text('Clear'),
+                  ),
+                ],
+              ),
+            ),
+
           const SizedBox(height: 6),
 
           // Transactions List
@@ -405,8 +630,46 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   );
                 }
 
-                final sortedTransactions = List<Transaction>.from(transactionProvider.transactions)
-                  ..sort((a, b) => b.date.compareTo(a.date));
+                final visibleTransactions =
+                    _applyFilters(transactionProvider.transactions);
+
+                if (visibleTransactions.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.filter_alt_off,
+                            size: 48,
+                            color: theme.colorScheme.onSurface.withOpacity(0.5),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'No transactions match these filters.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurface.withOpacity(0.7),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              setState(() {
+                                _filterType = null;
+                                _filterCategoryId = null;
+                                _sortMode = 'date_desc';
+                              });
+                            },
+                            icon: const Icon(Icons.clear),
+                            label: const Text('Clear filters'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
 
                 return RefreshIndicator(
                   onRefresh: () async {
@@ -414,9 +677,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   },
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-                    itemCount: sortedTransactions.length,
+                    itemCount: visibleTransactions.length,
                     itemBuilder: (context, index) {
-                      final transaction = sortedTransactions[index];
+                      final transaction = visibleTransactions[index];
                       return TransactionCard(
                         transaction: transaction,
                         categoryProvider: categoryProvider,
